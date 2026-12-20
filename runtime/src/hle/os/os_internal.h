@@ -47,7 +47,7 @@ constexpr uint32_t kSchedulerPendingFlagAddr = 0x802f7db8u;     // RunQueueBits
 // RVL OS uses this as the OSDisableScheduler/OSEnableScheduler nesting count.
 // SelectThread exits early while the count is non-zero.
 constexpr uint32_t kSchedulerIdleFlagAddr = 0x802f7db0u;  // Reschedule
-constexpr uint32_t kAlarmQueueOffsetFromR13 = 0x5000u;   // AlarmQueue = 0x8042a680 = r13 - 0x5000
+constexpr uint32_t kAlarmQueueAddr = 0x802F7D38u;
 
 constexpr uint32_t kThreadStateOffset = 0x2C8u;
 constexpr uint32_t kThreadAttrOffset = 0x2CAu;

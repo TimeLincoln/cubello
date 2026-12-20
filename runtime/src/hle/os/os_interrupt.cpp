@@ -396,9 +396,8 @@ extern "C" uint32_t OSSetPowerCallback_801ab75c(CpuContext* ctx)
     // __OSDefaultPowerCallback in NSMBW
     constexpr uint32_t kDefaultCallbackAddr = 0x800d855cu;
 
-    // Offsets from R13 (SDA2)
-    const uint32_t kCallbackPtrAddr = r13 - 0x4f50u;    // PowerCallback (NSMBW)
-    const uint32_t kHandlerActiveAddr = r13 - 0x4f58u;  // StmEhRegistered (NSMBW)
+    const uint32_t kCallbackPtrAddr = 0x802F7DE0u;  // PowerCallback
+    const uint32_t kHandlerActiveAddr = 0x802F7DD8u;  // StmEhRegistered
 
     RT_LOG(RT_TAG_OS) << "OSSetPowerCallback_801ab75c called: newCB=0x"
               << std::hex << newCallback << std::dec << std::endl;
@@ -492,9 +491,9 @@ extern "C" int32_t IPCCltInit_80193478(CpuContext* ctx)
     InvokeIndirectCpu(0x800FBA00u, ctx);
 
     // Advance the buffer lo pointer by 0x1000 (iosHeap size), matching real IPCCltInit.
-    uint32_t bufferLo = Memory::Read32(ctx->gpr[13] + -19156); // IPCBufferLo at r13-0x4AD4 (NSMBW)
+    uint32_t bufferLo = Memory::Read32(0x802F827Cu); // IPCBufferLo
     uint32_t newBufLo = bufferLo + 0x1000; // Advance by 4KB for iosHeap
-    Memory::Write32(ctx->gpr[13] + -19156, newBufLo);
+    Memory::Write32(0x802F827Cu, newBufLo);
     
     RT_LOG(RT_TAG_OS) << "IPCCltInit: IPC buffer lo advanced from 0x" << std::hex << bufferLo
               << " to 0x" << newBufLo << std::dec << std::endl;

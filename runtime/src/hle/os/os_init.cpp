@@ -208,15 +208,14 @@ extern "C" uint32_t __OSInitSTM_HLE_801ab848(CpuContext* ctx)
          return 0;
     }
 
-    // NSMBW offsets: r13-0x4F64=StmReady, r13-0x4F60=StmImDesc (/dev/stm/immediate),
-    // r13-0x4F5C=StmEhDesc (/dev/stm/eventhook).
+    // StmReady, StmImDesc (/dev/stm/immediate), StmEhDesc (/dev/stm/eventhook).
     try {
         // Mark STM as initialized
-        ::Memory::Write32(r13 - 0x4f64u, 1);
+        ::Memory::Write32(0x802F7DCCu, 1);
 
         // Fake non-zero handles so callers' zero-checks pass.
-        ::Memory::Write32(r13 - 0x4f60u, 0x00535401); // "ST\x01"
-        ::Memory::Write32(r13 - 0x4f5cu, 0x00535402); // "ST\x02"
+        ::Memory::Write32(0x802F7DD0u, 0x00535401); // "ST\x01"
+        ::Memory::Write32(0x802F7DD4u, 0x00535402); // "ST\x02"
 
         // Default Power/Reset callback pointers are left unset; safe since we never fire
         // the STM hardware interrupt that would invoke them.

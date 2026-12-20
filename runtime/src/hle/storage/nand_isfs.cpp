@@ -843,15 +843,15 @@ static bool g_isfsInitialized = false;
 // load-bearing and must not be "tidied". Names come from the RVL IPC/ISFS
 // sources; only the naming changed here, never a value.
 namespace {
-constexpr uint32_t kIsfsFdSda1Offset = 23824u;              // __fsFd (NSMBW 0x80429970)
-constexpr uint32_t kIsfsPathSda1Offset = 23816u;            // "/dev/fs" in .sdata (NSMBW 0x80429978)
-constexpr uint32_t kIpcBufferLoSda1Offset = 19156u;         // IPCBufferLo (NSMBW 0x8042ABAC)
-constexpr uint32_t kIpcBufferHiSda1Offset = 19152u;         // IPCBufferHi (NSMBW 0x8042ABB0)
-constexpr uint32_t kIpcArenaLoSda1Offset = 19108u;          // ISFS_OpenLib()::lo (NSMBW 0x8042ABDC)
-constexpr uint32_t kIpcArenaHiSda1Offset = 19104u;          // ISFS_OpenLib()::hi (NSMBW 0x8042ABE0)
-constexpr uint32_t kIsfsHeapHandleSda1Offset = 19100u;      // hId (NSMBW 0x8042ABE4)
-constexpr uint32_t kIsfsHeapBaseSda1Offset = 19116u;        // ISFS heap base (NSMBW 0x8042ABD4)
-constexpr uint32_t kIsfsHeapInitializedSda1Offset = 19120u; // __fsInitialized (NSMBW 0x8042ABD0)
+constexpr uint32_t kIsfsFdAddr = 0x802F5B00u;
+constexpr uint32_t kIsfsPathAddr = 0x802F5B08u;
+constexpr uint32_t kIpcBufferLoAddr = 0x802F827Cu;
+constexpr uint32_t kIpcBufferHiAddr = 0x802F8280u;
+constexpr uint32_t kIpcArenaLoAddr = 0x802F826Cu;
+constexpr uint32_t kIpcArenaHiAddr = 0x802F8270u;
+constexpr uint32_t kIsfsHeapHandleAddr = 0x802F8274u;
+constexpr uint32_t kIsfsHeapBaseAddr = 0x802F8264u;
+constexpr uint32_t kIsfsHeapInitializedAddr = 0x802F8260u;
 } // namespace
 
 static void WriteGuestString(uint32_t address, const char* value) {
@@ -886,15 +886,15 @@ int32_t ISFS_OpenLib_Initialize(CpuContext* ctx) {
         return ISFS_OK;
     }
 
-    const uint32_t isfsFdGlobal = r13 - kIsfsFdSda1Offset;
-    const uint32_t isfsPathGlobal = r13 - kIsfsPathSda1Offset;
-    const uint32_t ipcBufferLoGlobal = r13 - kIpcBufferLoSda1Offset;
-    const uint32_t ipcBufferHiGlobal = r13 - kIpcBufferHiSda1Offset;
-    const uint32_t ipcArenaLoGlobal = r13 - kIpcArenaLoSda1Offset;
-    const uint32_t ipcArenaHiGlobal = r13 - kIpcArenaHiSda1Offset;
-    const uint32_t isfsHeapGlobal = r13 - kIsfsHeapHandleSda1Offset;
-    const uint32_t isfsHeapBaseGlobal = r13 - kIsfsHeapBaseSda1Offset;
-    const uint32_t isfsHeapInitializedGlobal = r13 - kIsfsHeapInitializedSda1Offset;
+    const uint32_t isfsFdGlobal = kIsfsFdAddr;
+    const uint32_t isfsPathGlobal = kIsfsPathAddr;
+    const uint32_t ipcBufferLoGlobal = kIpcBufferLoAddr;
+    const uint32_t ipcBufferHiGlobal = kIpcBufferHiAddr;
+    const uint32_t ipcArenaLoGlobal = kIpcArenaLoAddr;
+    const uint32_t ipcArenaHiGlobal = kIpcArenaHiAddr;
+    const uint32_t isfsHeapGlobal = kIsfsHeapHandleAddr;
+    const uint32_t isfsHeapBaseGlobal = kIsfsHeapBaseAddr;
+    const uint32_t isfsHeapInitializedGlobal = kIsfsHeapInitializedAddr;
 
     WriteGuestString(isfsPathGlobal, "/dev/fs");
 

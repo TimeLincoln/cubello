@@ -15,6 +15,8 @@
 #include <iomanip>
 #include <sstream>
 
+extern "C" void OSExitThread_HLE_801aa0f0(CpuContext* ctx);
+
 namespace Fiber {
 
 std::mutex GuestFiberManager::s_mutex;
@@ -32,7 +34,10 @@ void GuestFiberManager::PurgePendingFibers() {
         toDelete.swap(s_fibersPendingDelete);
     }
     for (void* f : toDelete) {
-        if (f && !HostContext::IsCurrent(f)) {
+        if (f && HostContext::IsCurrent(f)) {
+            std::lock_guard<std::mutex> lock(s_mutex);
+            s_fibersPendingDelete.push_back(f);  // an exiting thread still on its way out
+        } else if (f) {
             HostContext::Destroy(f);
         }
     }
@@ -660,10 +665,14 @@ void GuestFiberManager::FiberProc(void* param)
                   << " not found in registry!" << std::dec << std::endl;
     }
     
-    // Thread entry functions normally return into OSExitThread on hardware.
-    // Our host fiber call boundary observes the return directly, so complete the
-    // guest OSThread lifecycle here before handing control back to the scheduler.
+    // On hardware a thread entry function returns into OSExitThread, with its result in r3. That picks
+    // the next runnable thread (or idles until there is one) and never comes back here.
+    if (Memory::Read32(kOSRunningContextAddr) == guestThreadAddr) {
+        OSExitThread_HLE_801aa0f0(cpu);
+    }
 
+    // Only reached when the scheduler could not switch away: complete the thread's lifecycle and hand
+    // control back to the scheduler context.
     try {
         RemoveGuestThreadFromQueue(guestThreadAddr);
         const uint16_t attributes = Memory::Read16(guestThreadAddr + kThreadAttrOffset);

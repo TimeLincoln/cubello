@@ -101,7 +101,7 @@ void SanitizeAlarmQueue(CpuContext* cpu)
         return;
     }
 
-    const uint32_t queueBase = cpu->gpr[13] - kAlarmQueueOffsetFromR13;
+    const uint32_t queueBase = kAlarmQueueAddr;
     try {
         const uint32_t head = ::Memory::Read32(queueBase);
         const uint32_t tail = ::Memory::Read32(queueBase + 4u);
@@ -170,7 +170,7 @@ bool ProcessAlarmQueue(CpuContext* cpu, int maxToProcess)
     {
         AlarmProcessScope alarmProcessScope;
         SanitizeAlarmQueue(cpu);
-        const uint32_t queueBase = cpu->gpr[13] - kAlarmQueueOffsetFromR13;
+        const uint32_t queueBase = kAlarmQueueAddr;
 
         try {
             for (int i = 0; i < maxToProcess; ++i) {
@@ -260,7 +260,7 @@ bool ProcessAlarmQueue(CpuContext* cpu, int maxToProcess)
 
 uint64_t OsHleInternal::NextAlarmTicks()
 {
-    const uint32_t queueBase = RuntimeConfig::SDA1_BASE - kAlarmQueueOffsetFromR13;
+    const uint32_t queueBase = kAlarmQueueAddr;
     uint32_t head = 0;
     uint32_t fireHi = 0;
     uint32_t fireLo = 0;
@@ -332,7 +332,7 @@ extern "C" void OSSetAlarm_HLE_801a0870(CpuContext* ctx)
         return;
     }
 
-    const uint32_t queueBase = cpu->gpr[13] - kAlarmQueueOffsetFromR13;
+    const uint32_t queueBase = kAlarmQueueAddr;
     try {
         const uint32_t head = ::Memory::Read32(queueBase);
         if (head == 0) {

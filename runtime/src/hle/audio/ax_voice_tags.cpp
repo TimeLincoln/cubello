@@ -11,14 +11,14 @@ namespace {
 
 // AX's voice tables (the SDK's): __AXPB, the DSP's parameter blocks (0x140 bytes each), and __AXVPB,
 // the CPU's voices (0x168 bytes each; +0x10 callback, +0x14 its context, +0x18 the voice's index).
-constexpr uint32_t kAxPb = 0x8042A608u, kAxVpb = 0x8042A610u, kAxMaxVoices = 0x8042A614u;
+constexpr uint32_t kAxPb = 0x802F8198u, kAxVpb = 0x8042A610u, kAxMaxVoices = 0x802F81A4u;
 constexpr uint32_t kPbSize = 0x140u, kVpbSize = 0x168u;
 
 // nw4r::snd's chain from an AX voice to its sound: the callbacks each level registers, and where it
 // keeps them (each checked against the callback before its data is trusted).
-constexpr uint32_t kAxVoiceCallback = 0x802626F0u;     // AxVoice::VoiceCallback: VPB+0x14 is the AxVoice
-constexpr uint32_t kVoiceAxCallback = 0x80281EF0u;     // Voice::AxVoiceCallbackFunc: AxVoice+0x3C the Voice
-constexpr uint32_t kStrmVoiceCallback = 0x8027EEF0u;   // StrmPlayer::VoiceCallbackFunc: data = StrmPlayer
+constexpr uint32_t kAxVoiceCallback = 0x801B06A8u;     // AxVoice::VoiceCallback: VPB+0x14 is the AxVoice
+constexpr uint32_t kVoiceAxCallback = 0x801C82BCu;     // Voice::AxVoiceCallbackFunc: AxVoice+0x3C the Voice
+constexpr uint32_t kStrmVoiceCallback = 0x801C5304u;   // StrmPlayer::VoiceCallbackFunc: data = StrmPlayer
 constexpr uint32_t kChannelVoiceCallback = 0x80268910u;  // Channel::VoiceCallbackFunc: data = Channel
 constexpr uint32_t kWsdChannelCallback = 0x80285500u;  // WsdPlayer::ChannelCallbackFunc: data = WsdPlayer
 constexpr uint32_t kSeqChannelCallback = 0x80273B50u;  // SeqTrack::ChannelCallbackFunc: data = SeqTrack

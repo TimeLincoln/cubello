@@ -15,12 +15,12 @@ struct Descriptor {
     std::string_view displayName;  // the window title
     // The disc the translated code came from: its ID (boot.bin), how to name it to the player, and
     // optionally a file of a mod's own code whose size tells its version (the code is baked in).
-    std::string_view gameId = "SMNE01";
-    std::string_view discName = "New Super Mario Bros. Wii for the USA (SMNE01), revision 1";
+    std::string_view gameId = "WPRE01";
+    std::string_view discName = "Art Style: CUBELLO for the USA (WPRE)";
     std::string_view versionFile = {};
     uint64_t versionFileSize = 0;
     // The game's save in the NAND (network play hands it to every player); mods rename it.
-    std::string_view saveFile = "title/00010000/534d4e45/data/wiimj2d.sav";
+    std::string_view saveFile = "title/00010001/57505245/data/banner.bin";
     // Settings, saves and caches go to a folder of their own (Documents\<this> on Windows, a
     // subfolder of that name elsewhere) so a mod never takes the base game's game folder or saves.
     std::string_view userDataFolder = {};

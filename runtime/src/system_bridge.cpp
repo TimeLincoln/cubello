@@ -334,8 +334,8 @@ void SystemBridge::Initialize() {
     // These set up vtables and other critical infrastructure
     RT_LOG(RT_TAG_RUNTIME) << "Running static constructors for main DOL..." << std::endl;
 
-    const uint32_t dolCtorStart = 0x802ED9E0;  // NSMBW .ctors (data2): 181 entries + terminator
-    const uint32_t dolCtorEnd = 0x802EDCC0;
+    const uint32_t dolCtorStart = 0x801DD6E0;  // Cubello .ctors
+    const uint32_t dolCtorEnd = 0x801DD7C0;
 
     int dolCount = 0;
     for (uint32_t addr = dolCtorStart; addr < dolCtorEnd; addr += 4) {
@@ -496,8 +496,8 @@ void SystemBridge::SeedLowMemDefaults(const Memory::Config& config) {
     };
 
     std::vector<SeedEntry> entries;
-    constexpr uint32_t kMem1ArenaLoDefault = 0x8043FC40u;  // NSMBW __ArenaLo (stack top, see OSInit)
-    uint32_t mem1ArenaHiDefault = 0x817F74C0u;  // MEM1 end - NSMBW FST (0x8B2C bytes, 32-aligned); verified via REL load addresses at boot
+    constexpr uint32_t kMem1ArenaLoDefault = 0x8030C560u;  // Cubello __ArenaLo (see OSInit)
+    uint32_t mem1ArenaHiDefault = 0x81800000u;  // a WiiWare title has no disc file table at the top of MEM1
     constexpr uint32_t kBusClockHz =
         static_cast<uint32_t>(TimeBaseContract::kBusClockHz);
     constexpr uint32_t kCpuClockHz = kBusClockHz * 3u;
@@ -520,10 +520,11 @@ void SystemBridge::SeedLowMemDefaults(const Memory::Config& config) {
     // Retro Rewind reads the region byte directly from here while building its
     // Retro-WFC payload URL, and OSGetAppGamename reads the app code mirrors
     // at 0x80003180/0x80003194 while building NAS auth fields.
-    entries.push_back({0x80000000u, 0x534D4E45u, "Disc game code"}); // SMNE
+    entries.push_back({0x80000000u, 0x57505245u, "Game code"}); // WPRE
     entries.push_back({0x80000004u, 0x30310001u, "Disc maker/id"});  // "01", disc 0, version 1 (boot.bin)
-    entries.push_back({0x80003180u, 0x534D4E45u, "OS app game code"}); // SMNE
-    entries.push_back({0x80003194u, 0x534D4E45u, "OS app gamename"});  // SMNE
+    entries.push_back({0x80003180u, 0x57505245u, "OS app game code"}); // WPRE
+    entries.push_back({0x80003184u, 0x81000000u, "OS app type (0x81: NAND title)"});
+    entries.push_back({0x80003194u, 0x57505245u, "OS app gamename"});  // WPRE
     // NSMBW's OSInit (newer SDK than Mario Kart's) compares the running IOS (0x80003140) with the
     // title's required IOS at 0x80003188 - same major, revision not older - and calls OSFatal
     // ("ERROR #002") otherwise. The boot path leaves the TMD's IOS here; Dolphin writes the IOS word.

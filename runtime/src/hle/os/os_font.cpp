@@ -33,7 +33,7 @@ extern "C" uint32_t OSGetFontEncode_HLE_801b00a0()
     LogOnce(logged, "OSGetFontEncode: reporting the configured encoding (no VI DTV register read)");
     return g_fontEncode;
 }
-PPC_NATIVE_OVERRIDE(801B00A0, OSGetFontEncode_HLE_801b00a0, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(800D2B04, OSGetFontEncode_HLE_801b00a0, uint32_t, (), ());
 
 // OSSetFontEncode (NSMBW 0x801B00F0): store a valid encoding and return the previous one.
 extern "C" uint32_t OSSetFontEncode_HLE_801b00f0(uint32_t encode)
@@ -44,7 +44,7 @@ extern "C" uint32_t OSSetFontEncode_HLE_801b00f0(uint32_t encode)
     }
     return previous;
 }
-PPC_NATIVE_OVERRIDE(801B00F0, OSSetFontEncode_HLE_801b00f0, uint32_t, (uint32_t encode), (encode));
+PPC_NATIVE_OVERRIDE(800D2B58, OSSetFontEncode_HLE_801b00f0, uint32_t, (uint32_t encode), (encode));
 
 // OSInitFont (NSMBW 0x801B0D60) and OSLoadFont (0x801B0480) decode the console's system font, which
 // __OSReadROM fetches from the IPL ROM over EXI. That data belongs to the console, not the disc, so
@@ -58,7 +58,7 @@ extern "C" uint32_t OSInitFont_HLE_801b0d60(uint32_t fontData)
     (void)fontData;
     return 0;
 }
-PPC_NATIVE_OVERRIDE(801B0D60, OSInitFont_HLE_801b0d60, uint32_t, (uint32_t fontData), (fontData));
+PPC_NATIVE_OVERRIDE(800D37B4, OSInitFont_HLE_801b0d60, uint32_t, (uint32_t fontData), (fontData));
 
 extern "C" uint32_t OSLoadFont_HLE_801b0480(uint32_t fontData, uint32_t temp)
 {
@@ -68,4 +68,4 @@ extern "C" uint32_t OSLoadFont_HLE_801b0480(uint32_t fontData, uint32_t temp)
     (void)temp;
     return 0;
 }
-PPC_NATIVE_OVERRIDE(801B0480, OSLoadFont_HLE_801b0480, uint32_t, (uint32_t fontData, uint32_t temp), (fontData, temp));
+PPC_NATIVE_OVERRIDE(800D2ED8, OSLoadFont_HLE_801b0480, uint32_t, (uint32_t fontData, uint32_t temp), (fontData, temp));

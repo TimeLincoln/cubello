@@ -24,8 +24,8 @@ extern "C" GXFifoObj* GXInit(void* base, u32 size);
  */
 extern "C" uint32_t GX__Init_8016b850(uint32_t fifoBase, uint32_t fifoSize)
 {
-    constexpr uint32_t kFifoObjAddr = 0x8038FB80u;  // FifoObj (NSMBW)
-    constexpr uint32_t kGXDataAddr = 0x8038FC00u;   // gxData (NSMBW)
+    constexpr uint32_t kFifoObjAddr = 0x8027D200u;  // FifoObj (NSMBW)
+    constexpr uint32_t kGXDataAddr = 0x8027D280u;   // gxData (NSMBW)
     constexpr uint32_t kGXDataSize = 0x600u;
 
     GXInit(GuestToHostPtr(fifoBase, fifoSize), fifoSize);
@@ -83,7 +83,7 @@ extern "C" uint32_t GX__Init_8016b850(uint32_t fifoBase, uint32_t fifoSize)
 
     return kFifoObjAddr;
 }
-PPC_NATIVE_OVERRIDE(801c1db0, GX__Init_8016b850, uint32_t, (uint32_t fifoBase, uint32_t fifoSize), (fifoBase, fifoSize));
+PPC_NATIVE_OVERRIDE(800f12c4, GX__Init_8016b850, uint32_t, (uint32_t fifoBase, uint32_t fifoSize), (fifoBase, fifoSize));
 
 // ============================================================================
 // FIFO Management
@@ -92,29 +92,29 @@ PPC_NATIVE_OVERRIDE(801c1db0, GX__Init_8016b850, uint32_t, (uint32_t fifoBase, u
 extern "C" void GX__InitFifoBase_8016c7c8(uint32_t fa, uint32_t ba, uint32_t s) { GXInitFifoBase((GXFifoObj*)GuestToHostPtr(fa, sizeof(GXFifoObj)), GuestToHostPtr(ba, s), s); }
 
 extern "C" void GX__SetCPUFifo_8016c94c(uint32_t fa) { GXSetCPUFifo((GXFifoObj*)GuestToHostPtr(fa, sizeof(GXFifoObj))); }
-PPC_NATIVE_OVERRIDE_VOID(801c2e70, GX__SetCPUFifo_8016c94c, (uint32_t fa), (fa));
+PPC_NATIVE_OVERRIDE_VOID(800f23c0, GX__SetCPUFifo_8016c94c, (uint32_t fa), (fa));
 
 extern "C" void GX__SetGPFifo_8016cb2c(uint32_t fa) { GXSetGPFifo((GXFifoObj*)GuestToHostPtr(fa, sizeof(GXFifoObj))); }
-PPC_NATIVE_OVERRIDE_VOID(801c3050, GX__SetGPFifo_8016cb2c, (uint32_t fa), (fa));
+PPC_NATIVE_OVERRIDE_VOID(800f25a0, GX__SetGPFifo_8016cb2c, (uint32_t fa), (fa));
 
 extern "C" void __GX__SaveFifo_8016cdbc(uint32_t fa) { GXSaveCPUFifo((GXFifoObj*)GuestToHostPtr(fa, sizeof(GXFifoObj))); }
-PPC_NATIVE_OVERRIDE_VOID(801c32e0, __GX__SaveFifo_8016cdbc, (uint32_t fa), (fa));
+PPC_NATIVE_OVERRIDE_VOID(800f2830, __GX__SaveFifo_8016cdbc, (uint32_t fa), (fa));
 
 extern "C" void GX__GetCPUFifo_8016cf10(uint32_t fa) { auto* d=(GXFifoObj*)GuestToHostPtr(fa, sizeof(GXFifoObj)); auto* s=GXGetCPUFifo(); if(d&&s) std::memcpy(d,s,sizeof(GXFifoObj)); }
-PPC_NATIVE_OVERRIDE_VOID(801c3440, GX__GetCPUFifo_8016cf10, (uint32_t fa), (fa));
+PPC_NATIVE_OVERRIDE_VOID(800f2984, GX__GetCPUFifo_8016cf10, (uint32_t fa), (fa));
 
 extern "C" void __GX__FifoInit_8016d180()
 {
     constexpr uint32_t kCpInterruptId = 0x11u;
     constexpr uint32_t kCpInterruptMask = 0x4000u;
-    constexpr uint32_t kCpInterruptHandlerAddr = 0x801c2b80u;
-    constexpr uint32_t kGxCurrentThreadPtrAddr = 0x8042a8ccu;  // __GXCurrentThread (NSMBW)
-    constexpr uint32_t kGxThreadQueueAddr = 0x8042a8c8u;       // GXOverflowSuspendInProgress (NSMBW)
-    constexpr uint32_t kCpuFifoObjAddr = 0x80390224u;  // CPUFifo (NSMBW)
-    constexpr uint32_t kGpFifoObjAddr = 0x80390200u;   // GPFifo (NSMBW)
+    constexpr uint32_t kCpInterruptHandlerAddr = 0x800f20dcu;
+    constexpr uint32_t kGxCurrentThreadPtrAddr = 0x802f8224u;  // __GXCurrentThread (NSMBW)
+    constexpr uint32_t kGxThreadQueueAddr = 0x802f8220u;       // GXOverflowSuspendInProgress (NSMBW)
+    constexpr uint32_t kCpuFifoObjAddr = 0x8027D8A4u;  // CPUFifo (NSMBW)
+    constexpr uint32_t kGpFifoObjAddr = 0x8027D880u;   // GPFifo (NSMBW)
     constexpr size_t kFifoObjSize = 0x24u;
-    constexpr uint32_t kFifoWrapFlagAddr = 0x8042a8b8u;   // CPUFifoReady (NSMBW)
-    constexpr uint32_t kFifoWrapFlag2Addr = 0x8042a8b9u;  // GPFifoReady (NSMBW)
+    constexpr uint32_t kFifoWrapFlagAddr = 0x802f8210u;   // CPUFifoReady (NSMBW)
+    constexpr uint32_t kFifoWrapFlag2Addr = 0x802f8211u;  // GPFifoReady (NSMBW)
 
     __OSSetInterruptHandler_801a65f8_hle(kCpInterruptId, kCpInterruptHandlerAddr);
     __OSUnmaskInterrupts_801a69bc_hle(kCpInterruptMask);
@@ -141,9 +141,9 @@ extern "C" void __GX__PEInit_8016ee14()
     constexpr uint32_t kPeFinishInterruptId = 0x13u;
     constexpr uint32_t kPeTokenInterruptMask = 0x1000u;
     constexpr uint32_t kPeFinishInterruptMask = 0x2000u;
-    constexpr uint32_t kPeTokenHandlerAddr = 0x801c5120;
-    constexpr uint32_t kPeFinishHandlerAddr = 0x801c5200;
-    constexpr uint32_t kPeThreadQueueAddr = 0x8042a8d8u;  // FinishQueue (NSMBW)
+    constexpr uint32_t kPeTokenHandlerAddr = 0x800f4354;
+    constexpr uint32_t kPeFinishHandlerAddr = 0x800f441c;
+    constexpr uint32_t kPeThreadQueueAddr = 0x802f8230u;  // FinishQueue (NSMBW)
 
     __OSSetInterruptHandler_801a65f8_hle(kPeTokenInterruptId, kPeTokenHandlerAddr);
     __OSSetInterruptHandler_801a65f8_hle(kPeFinishInterruptId, kPeFinishHandlerAddr);
@@ -159,7 +159,7 @@ extern "C" void __GX__PEInit_8016ee14()
         }
     } catch (const ::Memory::AccessViolation&) {}
 }
-PPC_NATIVE_OVERRIDE_VOID(801c5280, __GX__PEInit_8016ee14, (), ());
+PPC_NATIVE_OVERRIDE_VOID(800f449c, __GX__PEInit_8016ee14, (), ());
 
 // ============================================================================
 // Display List Recording
@@ -170,30 +170,30 @@ extern "C" void GX__BeginDisplayList_80172e00(uint32_t la, uint32_t s) {
         uint32_t gd = Memory::Read32(kGXDataPtrAddr);
         if (!gd) return;
         if (Memory::Read32(gd + 0x5FCu)) GX__SetDirtyState_8016ee78();
-        if (Memory::Read8(gd + 0x5F9u)) std::memcpy(Memory::GetPointer(0x80390550, 0x600), Memory::GetPointer(gd, 0x600), 0x600);
-        Memory::Write32(0x803904D4, la + s - 4u);
-        Memory::Write32(0x803904EC, 0);
-        Memory::Write32(0x803904D0, la);
-        Memory::Write32(0x803904D8, s);
-        Memory::Write32(0x803904E4, la);
-        Memory::Write32(0x803904E8, la);
+        if (Memory::Read8(gd + 0x5F9u)) std::memcpy(Memory::GetPointer(0x8027D948, 0x600), Memory::GetPointer(gd, 0x600), 0x600);
+        Memory::Write32(0x8027D8CC, la + s - 4u);
+        Memory::Write32(0x8027D8E4, 0);
+        Memory::Write32(0x8027D8C8, la);
+        Memory::Write32(0x8027D8D0, s);
+        Memory::Write32(0x8027D8DC, la);
+        Memory::Write32(0x8027D8E0, la);
         Memory::Write8(gd + 0x5F8u, 1u);
         // Mirror the guest fifo-object fields the FIFO write path consumes so
         // HleFifoWrite never has to read them back out of guest memory.
         BeginDisplayListRecording(la, s);
         GXFlush();
-        GX__GetCPUFifo_8016cf10(0x80390B50);
-        GX__SetCPUFifo_8016c94c(0x803904D0);
+        GX__GetCPUFifo_8016cf10(0x8027DF48);
+        GX__SetCPUFifo_8016c94c(0x8027D8C8);
     } catch (...) {}
 }
-PPC_NATIVE_OVERRIDE_VOID(801c9470, GX__BeginDisplayList_80172e00, (uint32_t la, uint32_t s), (la, s));
+PPC_NATIVE_OVERRIDE_VOID(800f7f1c, GX__BeginDisplayList_80172e00, (uint32_t la, uint32_t s), (la, s));
 
 extern "C" uint32_t GX__EndDisplayList_80172eb4() {
     try {
         GXFlush();
-        GX__GetCPUFifo_8016cf10(0x803904D0);
+        GX__GetCPUFifo_8016cf10(0x8027D8C8);
         const uint8_t wrapped = Memory::Read8(kDlFifoAddr + kDlWrapFlagOffset);
-        GX__SetCPUFifo_8016c94c(0x80390B50);
+        GX__SetCPUFifo_8016c94c(0x8027DF48);
 
         const uint32_t gd = Memory::Read32(kGXDataPtrAddr);
         if (gd) {
@@ -201,7 +201,7 @@ extern "C" uint32_t GX__EndDisplayList_80172eb4() {
                 const int32_t interruptLevel = OS__DisableInterrupts_801a65ac();
                 const uint32_t savedWord8 = Memory::Read32(gd + 0x08u);
                 std::memcpy(Memory::GetPointer(gd, 0x600),
-                            Memory::GetPointer(0x80390550, 0x600),
+                            Memory::GetPointer(0x8027D948, 0x600),
                             0x600);
                 Memory::Write32(gd + 0x08u, savedWord8);
                 OS__RestoreInterrupts_801a65d4(interruptLevel);
@@ -223,11 +223,11 @@ extern "C" uint32_t GX__EndDisplayList_80172eb4() {
         return 0;
     }
 }
-PPC_NATIVE_OVERRIDE(801C9530, GX__EndDisplayList_80172eb4, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(800F7FD0, GX__EndDisplayList_80172eb4, uint32_t, (), ());
 
 // ============================================================================
 // Flush
 // ============================================================================
 
 extern "C" void GX__Flush_8016e654() { GXFlush(); }
-PPC_NATIVE_OVERRIDE_VOID(801c4ad0, GX__Flush_8016e654, (), ());
+PPC_NATIVE_OVERRIDE_VOID(800f3c38, GX__Flush_8016e654, (), ());

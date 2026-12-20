@@ -147,7 +147,7 @@ inline std::filesystem::path PathFromUtf8(std::string_view text) {
 }
 
 inline constexpr const char* kConfigFileName = "Config.toml";
-inline constexpr const char* kApplicationDirectoryName = "WiiCompiled";
+inline constexpr const char* kApplicationDirectoryName = "Cubello";
 
 // Portable layout. A directory holding kPortableMarkerFileName is a portable root; every piece of
 // runtime user state (Config.toml, NAND, Cache, Logs) lives in <root>/UserData instead of
@@ -316,7 +316,7 @@ inline const std::optional<std::filesystem::path>& PortableRootDirectory() {
 #ifdef _WIN32
 // NSMBW: on Windows the settings (with the game folder), saves and caches live in
 // Documents\MarioWiiSaveData, so a new version extracted anywhere carries on where the last left off.
-inline constexpr const wchar_t* kDocumentsDataDirectoryName = L"MarioWiiSaveData";
+inline constexpr const wchar_t* kDocumentsDataDirectoryName = L"Cubello";
 
 // The first start with an empty MarioWiiSaveData takes over the newest earlier data: a portable
 // UserData beside this executable or beside another version's NSMBW.exe in the folder above it
@@ -1521,7 +1521,7 @@ inline std::string RetroRewindRoot(std::string fallback = "") {
     return Get().retroRewindRoot.value_or(std::move(fallback));
 }
 
-inline bool DiscordPresenceEnabled(bool fallback = true) {
+inline bool DiscordPresenceEnabled(bool fallback = false) {
     return Get().discordPresenceEnabled.value_or(fallback);
 }
 

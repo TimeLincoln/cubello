@@ -349,7 +349,9 @@ extern "C" void OS__SleepTicks_HLE_801aaca8(CpuContext* ctx)
     OS__RestoreInterrupts_801a65d4(irqState);
 }
 #if 0  // NSMBW: OSSleepTicks is not linked into NSMBW (was MKW-only)
+#if 0  // Cubello does not link ?
 REGISTER_NATIVE_FUNCTION(0x801AACA8, OS__SleepTicks_HLE_801aaca8);
+#endif
 #endif
 
 namespace {
@@ -479,7 +481,7 @@ extern "C" void OSSleepThread_HLE_801aa9b8(CpuContext* ctx)
         ::Memory::Write32(kSchedulerReschedCounterAddr, 1);
         
         // NSMBW_LOG_FPS: what dMain::mainThread sleeps on, from where, and for how long.
-        const bool timeMain = currentThread == 0x80359938u && VI_HLE_IdleTimingEnabled();
+        const bool timeMain = currentThread == kDefaultThreadContextAddr && VI_HLE_IdleTimingEnabled();
         const uint32_t sleepLr = cpu->lr;
         const auto sleepStart = timeMain ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
         const uint64_t idleBefore = timeMain ? VI_HLE_IdleNanosTotal() : 0;
@@ -522,4 +524,4 @@ extern "C" void OSSleepThread_HLE_801aa9b8(CpuContext* ctx)
     
     OS__RestoreInterrupts_801a65d4(irqState);
 }
-PPC_NATIVE_OVERRIDE_VOID(801B5C90, OSSleepThread_HLE_801aa9b8, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(800D77AC, OSSleepThread_HLE_801aa9b8, (CpuContext* ctx), (ctx));

@@ -977,7 +977,7 @@ extern "C" const char* DVDResolveHostPathForTest(const char* dvdPath)
 
 static void InitDvdWaitingQueues()
 {
-    constexpr uint32_t kQueueBase = 0x803958B0;  // WaitingQueue[4] (NSMBW)
+    constexpr uint32_t kQueueBase = 0x80267270;  // WaitingQueue[4] (NSMBW)
     for (uint32_t i = 0; i < 4; ++i) {
         const uint32_t queue = kQueueBase + (i * 8);
         Memory::Write32(queue + 0, queue);
@@ -991,12 +991,12 @@ static void CompleteDvdCancelState()
 
     // These are the SDK DVD globals used by DVDCancelAll/__DVDPrepareReset.
     // The actual drive work is HLE'd, so complete pending cancel/reset waits.
-    Memory::Write32(0x8042A930, 0); // Canceling (NSMBW)
-    Memory::Write32(0x8042A934, 0); // ResumeFromHere (NSMBW)
-    Memory::Write32(0x8042A928, 0); // PausingFlag (NSMBW)
+    Memory::Write32(0x802F7E90, 0); // Canceling (NSMBW)
+    Memory::Write32(0x802F7E94, 0); // ResumeFromHere (NSMBW)
+    Memory::Write32(0x802F7E88, 0); // PausingFlag (NSMBW)
     // (MKW also set CancelAllSyncComplete; NSMBW does not link DVDCancelAll, so it has no such flag.)
-    Memory::Write32(0x8042A964, 1); // Prepared: __DVDPrepareReset polls it (NSMBW)
-    Memory::Write32(0x8042A9B0, 0); // executing (NSMBW)
+    Memory::Write32(0x802F7D68, 1); // Prepared: __DVDPrepareReset polls it (NSMBW)
+    Memory::Write32(0x802F7F10, 0); // executing (NSMBW)
 }
 
 // 0x801CAD30 -> DVDInit
@@ -1013,14 +1013,14 @@ extern "C" void DVDInit_8015EA1C()
 
     // 1. Initialize Global Flags (Emulate OS state)
     // These addresses are standard OS globals for DVD context
-    Memory::Write8(0x8042A9F4, 1);   // dvdContextsInited (NSMBW)
-    Memory::Write8(0x8042A9F5, 1);   // DVDLowInitCalled (NSMBW)
-    Memory::Write32(0x8042A9F0, 0);  // freeDvdContext (NSMBW)
-    Memory::Write8(0x8042A95C, 1);   // DVDInitialized (NSMBW)
+    Memory::Write8(0x802F7F44, 1);   // dvdContextsInited (NSMBW)
+    Memory::Write8(0x802F7F45, 1);   // DVDLowInitCalled (NSMBW)
+    Memory::Write32(0x802F7F40, 0);  // freeDvdContext (NSMBW)
+    Memory::Write8(0x802F7EBC, 1);   // DVDInitialized (NSMBW)
     CompleteDvdCancelState();
 
     // 2. Initialize DVD Context structures (prevent crashes in callbacks)
-    constexpr uint32_t kContextBase = 0x80395BE0;  // dvdContexts[4] (NSMBW)
+    constexpr uint32_t kContextBase = 0x80267520;  // dvdContexts[4] (NSMBW)
     constexpr uint32_t kMagicValue = 0xFEEBDAED;
     for (int i = 0; i < 4; i++) {
         uint32_t ctx = kContextBase + i * 0x20;
@@ -1034,82 +1034,11 @@ extern "C" void DVDInit_8015EA1C()
     Memory::Write32(diskHeader + 0x00, CurrentDiscGameCode());
     Memory::Write16(diskHeader + 0x04, 0x3031);     // '01' (Maker)
     Memory::Write8(diskHeader + 0x06, 0x01);        // Disk #1
-    // 4. Scan Files
-    const fs::path& rootPath = GetDvdRoot();
-    
-    // Map "<dvd_root>/files" -> "/"
-    ScanDirectory(rootPath / "files", "/");
-
-    // Map "<dvd_root>/sys" -> "/sys/" (e.g. main.dol, bi2.bin)
-    ScanDirectory(rootPath / "sys", "/sys/");
-
-    const auto& overlays = RuntimeRiivolution::Overlays();
-    if (overlays.empty() && RuntimeProduct::IsRetroRewind()) {
-        RT_LOG(RT_TAG_DVD) << "WARNING: no Retro Rewind overlay root was found. "
-                     "File replacements (menu archives, karts, drivers, courses) will not apply "
-                     "and the game will look and play like the unmodded disc. Set "
-                     "[paths] retro_rewind_root in Config.toml "
-                     "with the RetroRewind6 folder."
-                  << std::endl;
-    }
-    // RegisterFileEntry lets the last registration win, so apply the roots in
-    // reverse discovery order: the explicitly configured root outranks the mod
-    // manifest.
-    const size_t vanillaEntryCount = g_fileEntries.size();
-    for (auto overlay = overlays.rbegin(); overlay != overlays.rend(); ++overlay) {
-        ScanOverlayRoot(*overlay);
-    }
-    RT_LOG(RT_TAG_DVD) << "disc index: " << vanillaEntryCount << " disc file(s), "
-              << (g_fileEntries.size() - vanillaEntryCount) << " overlay registration(s) from "
-              << overlays.size() << " root(s)" << std::endl;
-
-    for (const char* path : {"/US/EngUS/Layout/wiiStrap/wiiStrap.arc",
-                             "/US/EngUS/Layout/corseClear/corseClear.arc",
-                             "/US/EngUS/Layout/gameOver/gameOver.arc"}) {
-        const auto entry = g_pathToEntry.find(NormalizePath(DvdFstContract::CanonicalizePath(path)));
-        if (entry == g_pathToEntry.end()) {
-            continue;
-        }
-        const fs::path adapted =
-            LayoutPatch::AdaptLanguageArchive(path, g_fileEntries[static_cast<size_t>(entry->second)].hostPath);
-        std::error_code ec;
-        const auto size = adapted.empty() ? 0 : fs::file_size(adapted, ec);
-        if (!adapted.empty() && !ec && size > 0) {
-            RegisterFileEntry(path, adapted, static_cast<uint32_t>(size));
-        }
-    }
-
-    // NSMBW: the pause window's Settings button (layout_patch.h), patched into whichever archive the
-    // game would read now that the overlays are in.
-    for (const char* path : {"/Layout/pauseMenu/pauseMenu.arc", "/Layout/corseSelectMenu/corseSelectMenu.arc"}) {
-        const auto entry = g_pathToEntry.find(NormalizePath(DvdFstContract::CanonicalizePath(path)));
-        if (entry == g_pathToEntry.end()) {
-            continue;
-        }
-        const fs::path patched = LayoutPatch::Patch(path, g_fileEntries[static_cast<size_t>(entry->second)].hostPath);
-        std::error_code ec;
-        const auto size = patched.empty() ? 0 : fs::file_size(patched, ec);
-        if (!patched.empty() && !ec && size > 0) {
-            RegisterFileEntry(path, patched, static_cast<uint32_t>(size));
-        }
-    }
-
-    StartReadCachePreload();
-
-    // Load FST mapping so real files keep their physical disc extents.
-    LoadFstIndex();
-    BuildAndPublishRuntimeFst();
-
-    // Initialize the translated DVD filesystem so it can use the published FST.
-    constexpr uint32_t kDvdFsInitAddress = 0x801CA650;
-    if (TranslatedFunctionRegistry::FindByAddressPtr(kDvdFsInitAddress)) {
-        InvokeIndirectCpu(kDvdFsInitAddress, &GetPersistentCpuContext());
-    }
-
+    // 4. A WiiWare title has no disc: its files are NAND contents (src/cubello/content.cpp).
     g_dvdInitialized = true;
     initializing = false;
 }
-PPC_NATIVE_OVERRIDE_VOID(801CAD30, DVDInit_8015EA1C, (), ());
+PPC_NATIVE_OVERRIDE_VOID(800DCAC4, DVDInit_8015EA1C, (), ());
 
 // FST-only DVD functions run translated so mods can override them safely.
 
@@ -1178,7 +1107,7 @@ extern "C" int32_t DVDReadPrio_8015E834(uint32_t fileInfoPtr, uint32_t bufferPtr
 
     return static_cast<int32_t>(uLength);
 }
-PPC_NATIVE_OVERRIDE(801CAB20, DVDReadPrio_8015E834, int32_t, (uint32_t f, uint32_t b, int32_t l, int32_t o, int32_t p), (f, b, l, o, p));
+PPC_NATIVE_OVERRIDE(800DC8D0, DVDReadPrio_8015E834, int32_t, (uint32_t f, uint32_t b, int32_t l, int32_t o, int32_t p), (f, b, l, o, p));
 
 // 0x801CAA30 -> DVDReadAsyncPrio (internal)
 // HLE: perform synchronous read and invoke callback immediately.
@@ -1195,9 +1124,11 @@ extern "C" int32_t DVD__ReadAsyncPrio_HLE_8015e74c(uint32_t fileInfoPtr,
     CompleteDvdCancelState();
     return bytesRead >= 0 ? 1 : 0;
 }
+#if 0  // Cubello does not link DVDReadAsyncPrio
 PPC_NATIVE_OVERRIDE(801CAA30, DVD__ReadAsyncPrio_HLE_8015e74c, int32_t,
          (uint32_t f, uint32_t b, int32_t l, int32_t o, uint32_t cb, int32_t p),
          (f, b, l, o, cb, p));
+#endif
 
 // 0x801CECC0 -> DVDReadAbsAsyncPrio (internal)
 // HLE: resolve the absolute disc offset to a host file and read it.
@@ -1260,7 +1191,7 @@ extern "C" int32_t DVD__ReadAbsAsyncPrio_HLE_801628cc(uint32_t cmdBlockPtr,
     CompleteDvdCancelState();
     return bytesRead >= 0 ? 1 : 0;
 }
-PPC_NATIVE_OVERRIDE(801CECC0, DVD__ReadAbsAsyncPrio_HLE_801628cc, int32_t,
+PPC_NATIVE_OVERRIDE(800E0974, DVD__ReadAbsAsyncPrio_HLE_801628cc, int32_t,
          (uint32_t cb, uint32_t b, int32_t l, int32_t o, uint32_t cbfn, int32_t p),
          (cb, b, l, o, cbfn, p));
 
@@ -1275,7 +1206,7 @@ extern "C" int32_t DVDLowInit_80164848() {
     DVDInit_8015EA1C(); 
     return 1;
 }
-PPC_NATIVE_OVERRIDE(801D1230, DVDLowInit_80164848, int32_t, (), ());
+PPC_NATIVE_OVERRIDE(800E26E0, DVDLowInit_80164848, int32_t, (), ());
 
 extern "C" int32_t DVDLowInquiry_80165A30(uint32_t cmdBlockPtr, uint32_t callback)
 {
@@ -1288,7 +1219,7 @@ extern "C" int32_t DVDLowInquiry_80165A30(uint32_t cmdBlockPtr, uint32_t callbac
 
     return 1; // Return 1 to indicate the command was successfully issued.
 }
-PPC_NATIVE_OVERRIDE(801D2470, DVDLowInquiry_80165A30, int32_t, (uint32_t b, uint32_t c), (b, c));
+PPC_NATIVE_OVERRIDE(800E38C8, DVDLowInquiry_80165A30, int32_t, (uint32_t b, uint32_t c), (b, c));
 
 // 0x801D14A0 -> DVDLowReadDiskID
 extern "C" int32_t DVDLowReadDiskID_80164AAC(uint32_t diskIdPtr, uint32_t callback) {
@@ -1300,7 +1231,7 @@ extern "C" int32_t DVDLowReadDiskID_80164AAC(uint32_t diskIdPtr, uint32_t callba
     CompleteDvdCancelState();
     return 1; // Success
 }
-PPC_NATIVE_OVERRIDE(801D14A0, DVDLowReadDiskID_80164AAC, int32_t, (uint32_t p, uint32_t c), (p, c));
+PPC_NATIVE_OVERRIDE(800E2944, DVDLowReadDiskID_80164AAC, int32_t, (uint32_t p, uint32_t c), (p, c));
 
 // 0x801D2F20 -> DVDLowRead (And 0x801D2130 UnencryptedRead)
 // The game calls this to read the Disk Header (offset 0) or raw data.
@@ -1361,20 +1292,20 @@ extern "C" int32_t DVDLowRead_80166330(uint32_t buffer, uint32_t length, uint32_
     CopyToGuestAsDma(buffer, tempBuf.data(), tempBuf.size());
     return finish(true);
 }
-PPC_NATIVE_OVERRIDE(801D2F20, DVDLowRead_80166330, int32_t, (uint32_t b, uint32_t l, uint32_t o, uint32_t c), (b, l, o, c));
+PPC_NATIVE_OVERRIDE(800E41C8, DVDLowRead_80166330, int32_t, (uint32_t b, uint32_t l, uint32_t o, uint32_t c), (b, l, o, c));
 
 // UnencryptedRead has the same completion and failure contract as DVDLowRead.
 extern "C" int32_t DVDLowUnencryptedRead_80165708(uint32_t b, uint32_t l, uint32_t o, uint32_t c) {
     return DVDLowRead_80166330(b, l, o, c);
 }
-PPC_NATIVE_OVERRIDE(801D2130, DVDLowUnencryptedRead_80165708, int32_t, (uint32_t b, uint32_t l, uint32_t o, uint32_t c), (b, l, o, c));
+PPC_NATIVE_OVERRIDE(800E35A0, DVDLowUnencryptedRead_80165708, int32_t, (uint32_t b, uint32_t l, uint32_t o, uint32_t c), (b, l, o, c));
 
 // ============================================================================
 // Other Necessary Stubs
 // ============================================================================
 
 extern "C" int32_t DVDCheckDevice_801643FC() { return 1; } // Ready
-PPC_NATIVE_OVERRIDE(801D0980, DVDCheckDevice_801643FC, int32_t, (), ());
+PPC_NATIVE_OVERRIDE(800E2294, DVDCheckDevice_801643FC, int32_t, (), ());
 
 extern "C" int32_t DVDLowClearCoverInterrupt_80166964(uint32_t cb) { return 1; }
-PPC_NATIVE_OVERRIDE(801D3700, DVDLowClearCoverInterrupt_80166964, int32_t, (uint32_t cb), (cb));
+PPC_NATIVE_OVERRIDE(800E47FC, DVDLowClearCoverInterrupt_80166964, int32_t, (uint32_t cb), (cb));

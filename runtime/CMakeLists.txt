@@ -219,8 +219,7 @@ set(MKW_PPC_SEMANTIC_RUNTIME_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/src/ppc_helpers.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/fpu_helpers.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/src/ppc_quantized.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/src/hle/input/kpad.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/src/hle/nsmbw_camera.cpp")
+    "${CMAKE_CURRENT_LIST_DIR}/src/hle/input/kpad.cpp")
 set_source_files_properties(${MKW_PPC_SEMANTIC_RUNTIME_SOURCES} PROPERTIES
     SKIP_UNITY_BUILD_INCLUSION ON
     SKIP_PRECOMPILE_HEADERS ON
@@ -361,7 +360,7 @@ file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "src/*.cpp")
 # The disc ID the game folder must carry: the translated code is baked in, so a build made from a
 # mod's patched code (projects/nsmbw/recomp-newer.yml, Newer is SMNE03) accepts that mod's disc;
 # src/product/base_product.cpp names the game and the disc it needs from it.
-set(NSMBW_GAME_ID "SMNE01" CACHE STRING "Disc ID (boot.bin) of the game this build was translated for")
+set(NSMBW_GAME_ID "WPRE01" CACHE STRING "Disc ID (boot.bin) of the game this build was translated for")
 set_source_files_properties("${CMAKE_CURRENT_LIST_DIR}/src/product/base_product.cpp" PROPERTIES
     COMPILE_DEFINITIONS "NSMBW_GAME_ID=\"${NSMBW_GAME_ID}\"")
 if(MKW_PLATFORM_MACOS)

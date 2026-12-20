@@ -47,10 +47,10 @@ std::atomic<uint32_t> g_viRetracePendingCount{0};
 namespace {
 constexpr uint32_t kOSCurrentContextAddr = 0x800000d4u;
 constexpr uint32_t kOSRunningContextAddr = 0x800000e4u;  // OSGetCurrentThread reads this
-constexpr uint32_t kThreadQueueArrayAddr = 0x8038ec50u;          // RunQueue (NSMBW)
-constexpr uint32_t kSchedulerPendingFlagAddr = 0x8042a708u;      // RunQueueBits (NSMBW)
-constexpr uint32_t kSchedulerReschedCounterAddr = 0x8042a704u;   // RunQueueHint (NSMBW)
-constexpr uint32_t kSchedulerIdleFlagAddr = 0x8042a700u;         // Reschedule (NSMBW)
+constexpr uint32_t kThreadQueueArrayAddr = 0x80261af0u;          // RunQueue (NSMBW)
+constexpr uint32_t kSchedulerPendingFlagAddr = 0x802f7db8u;      // RunQueueBits (NSMBW)
+constexpr uint32_t kSchedulerReschedCounterAddr = 0x802f7db4u;   // RunQueueHint (NSMBW)
+constexpr uint32_t kSchedulerIdleFlagAddr = 0x802f7db0u;         // Reschedule (NSMBW)
 
 // OSThread structure offsets
 constexpr uint32_t kThreadStateOffset = 0x2C8u;
@@ -483,9 +483,9 @@ void GuestFiberManager::DumpGuestThreads(std::ostream& os) {
         uint32_t value = 0;
         return Memory::TryRead32(addr, value) ? value : 0xDEADDEADu;
     };
-    os << "[fiber] OS: RunQueueBits=0x" << std::hex << std::uppercase << word(0x8042A708u)
-       << " Reschedule=0x" << word(0x8042A700u) << " retraceQueue head=0x" << word(0x8042A848u)
-       << " tail=0x" << word(0x8042A84Cu) << " current=0x" << word(kOSCurrentContextAddr)
+    os << "[fiber] OS: RunQueueBits=0x" << std::hex << std::uppercase << word(0x802F7DB8u)
+       << " Reschedule=0x" << word(0x802F7DB0u) << " retraceQueue head=0x" << word(0x802F7FE8u)
+       << " tail=0x" << word(0x802F7FECu) << " current=0x" << word(kOSCurrentContextAddr)
        << " running=0x" << word(kOSRunningContextAddr) << std::dec << std::nouppercase << std::endl;
     for (const auto& [thread, fiber] : s_fibers) {
         os << "[fiber] thread 0x" << std::hex << std::uppercase << thread << " entry 0x" << fiber.entryPoint
@@ -618,7 +618,7 @@ void GuestFiberManager::FiberProc(void* param)
     CpuContextScope scope(cpu);
     
     int startDeferAttempts = 0;
-    while (entryPoint == 0x802ba860) { // EGG::Thread::start(void*) in NSMBW
+    while (false) {
         uint32_t vtable = 0;
         uint32_t startFn = 0;
         try {

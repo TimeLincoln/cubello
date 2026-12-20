@@ -565,6 +565,8 @@ void ConfigureSdlHints(bool enabled) {
     // A rescan may be mid-flight; drop its bookkeeping so Poll() is not left
     // waiting for a FinishRescan() that can no longer happen.
     g_driverOffSinceMs = 0;
+    // The gyro pointer needs SDL's own Steam Controller driver: the default path has no sensors.
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAM, "1");
     if (!SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_WII, enabled ? "1" : "0")) {
         RT_LOG(RT_TAG_CONFIG) << "Failed to set " << SDL_HINT_JOYSTICK_HIDAPI_WII << ": " << SDL_GetError()
                               << std::endl;

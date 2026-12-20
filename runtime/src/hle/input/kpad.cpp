@@ -59,6 +59,7 @@ struct ChannelState {
     uint32_t prevClHold = 0;
     float prevAcc[3] = {0.0f, -1.0f, 0.0f};
     float prevFsAcc[3] = {0.0f, -1.0f, 0.0f};
+    float prevPos[2] = {0.0f, 0.0f};
     float accVertical[2] = {1.0f, 0.0f};  // KPADStatus.acc_vertical, level at rest
 };
 
@@ -153,7 +154,20 @@ int32_t WriteStatus(uint32_t chan, uint32_t addr, const WiiRemoteInput::KpadSamp
     UpdateAccVertical(state, sample->acc);
     Memory::WriteFloat32(addr + kAccVertical, state.accVertical[0]);
     Memory::WriteFloat32(addr + kAccVertical + 4, state.accVertical[1]);
-    Memory::Write8(addr + kDpdValidFg, 0);
+    Memory::Write8(addr + kDpdValidFg, sample->hasPointer ? 2 : 0);  // 2: both sensor bar lights seen
+    if (sample->hasPointer) {
+        constexpr uint32_t kVec = 0x28, kSpeed = 0x30, kHorizon = 0x34, kDist = 0x48;
+        const float dx = sample->pointer[0] - state.prevPos[0], dy = sample->pointer[1] - state.prevPos[1];
+        Memory::WriteFloat32(addr + kPos, sample->pointer[0]);
+        Memory::WriteFloat32(addr + kPos + 4, sample->pointer[1]);
+        Memory::WriteFloat32(addr + kVec, dx);
+        Memory::WriteFloat32(addr + kVec + 4, dy);
+        Memory::WriteFloat32(addr + kSpeed, std::sqrt(dx * dx + dy * dy));
+        Memory::WriteFloat32(addr + kHorizon, 1.0f);  // held level, about 2 m from the screen
+        Memory::WriteFloat32(addr + kDist, 2.0f);
+        state.prevPos[0] = sample->pointer[0];
+        state.prevPos[1] = sample->pointer[1];
+    }
 
     const uint8_t devType = sample->hasClassic ? kDevClassic : sample->hasNunchuk ? kDevFreestyle : kDevCore;
     const uint8_t dataFormat =
@@ -357,19 +371,19 @@ extern "C" int32_t KPAD__Read_HLE(uint32_t chan, uint32_t statusPtr, uint32_t co
 // With Bluetooth passthrough on, the game's own KPADRead (kept by REGISTER_NATIVE_FUNCTION_AS; see
 // wpad.cpp) reads the real remote. The call stays written out as func_xxx(ctx) so the translator
 // syncs the whole register file around this native.
-extern "C" void func_801ED3A0(CpuContext* ctx);  // the translated KPADRead
+extern "C" void func_80134F44(CpuContext* ctx);  // the translated KPADRead
 extern "C" void KPADRead_Native_801ed3a0(CpuContext* ctx)
 {
     const uint32_t chan = ctx->gpr[3];
     const uint32_t statusPtr = ctx->gpr[4];
     if (BtPassthrough::Active()) {
-        func_801ED3A0(ctx);
+        func_80134F44(ctx);
         FilterPassthroughStatus(chan, statusPtr, static_cast<int32_t>(ctx->gpr[3]));
         return;
     }
     ctx->gpr[3] = static_cast<uint32_t>(KPAD__Read_HLE(chan, statusPtr, ctx->gpr[5]));
 }
-REGISTER_NATIVE_FUNCTION_AS(0x801ED3A0, KPADRead_Native_801ed3a0, "KPADRead_Native_801ed3a0");
+REGISTER_NATIVE_FUNCTION_AS(0x80134F44, KPADRead_Native_801ed3a0, "KPADRead_Native_801ed3a0");
 
 // KPADReadEx: KPADRead plus an optional s32* error out-parameter. In NSMBW both are thin wrappers
 // around KPADiRead, and the main input path (EGG::CoreControllerMgr, call at 0x802BCE0C) uses this
@@ -405,7 +419,9 @@ extern "C" void KPADReadEx_Native_801ed3b0(CpuContext* ctx)
     }
     ctx->gpr[3] = static_cast<uint32_t>(KPAD__ReadEx_HLE(chan, statusPtr, ctx->gpr[5], ctx->gpr[6]));
 }
+#if 0  // Cubello does not link KPADReadEx
 REGISTER_NATIVE_FUNCTION_AS(0x801ED3B0, KPADReadEx_Native_801ed3b0, "KPADReadEx_Native_801ed3b0");
+#endif
 
 // KPADGetUnifiedWpadStatus: the raw WPAD status behind KPADStatus. The game
 // reads the Classic Controller's buttons, sticks and triggers from here. The
@@ -431,6 +447,8 @@ extern "C" int32_t KPAD__GetUnifiedWpadStatus_HLE(uint32_t chan, uint32_t status
     return have ? 1 : 0;
 }
 #if 0  // NSMBW: KPADGetUnifiedWpadStatus is not linked into NSMBW (was MKW-only)
+#if 0  // Cubello does not link ?
 PPC_NATIVE_OVERRIDE(8019812C, KPAD__GetUnifiedWpadStatus_HLE, int32_t,
          (uint32_t chan, uint32_t statusPtr, uint32_t count), (chan, statusPtr, count));
+#endif
 #endif

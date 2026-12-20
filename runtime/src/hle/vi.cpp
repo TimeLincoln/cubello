@@ -156,19 +156,19 @@ ViState g_vi;
 
 
 // Guest-side state addresses used by the SDK's VI globals.
-constexpr uint32_t kViInitializedFlagAddr   = 0x8042a7c0;  // IsInitialized (NSMBW)
-constexpr uint32_t kViTvFormatAddr          = 0x8042a830;  // CurrTvMode (NSMBW)
-constexpr uint32_t kViRenderWidthAddr       = 0x8038fae4;  // HorVer.DispSizeX (NSMBW)
-constexpr uint32_t kViRenderHeightAddr      = 0x8038fae6;  // HorVer.DispSizeY (NSMBW)
-constexpr uint32_t kViXfbWidthAddr          = 0x8038faf2;  // HorVer.FBSizeX (NSMBW)
-constexpr uint32_t kViXfbHeightAddr         = 0x8038fafc;  // HorVer+0x1C (PanSizeY) (NSMBW)
-constexpr uint32_t kViRetraceCountAddr      = 0x8042a86c;  // retraceCount (NSMBW); // matches VIWaitForRetrace/handler
-constexpr uint32_t kViTimingGuardAddr       = 0x8042a7cc;  // IsInitialized+0xC = __VIDimming_All_Clear in NSMBW (offset-matched; MKW name unverified)
-constexpr uint32_t kViPreRetraceCallback    = 0x8042a840;  // PreCB (NSMBW)
-constexpr uint32_t kViPostRetraceCallback   = 0x8042a83c;  // PostCB (NSMBW)
-constexpr uint32_t kViNextFrameBufferAddr   = 0x8042a828;  // CurrBufAddr in the SDK layout (offset-matched to MKW) (NSMBW)
-constexpr uint32_t kViNextFrameBufferHwAddr = 0x8038fb10;  // HorVer.bufAddr (NSMBW)
-constexpr uint32_t kViRetraceQueueAddr      = 0x8042a848;  // retraceQueue (NSMBW); // Thread queue for VIWaitForRetrace
+constexpr uint32_t kViInitializedFlagAddr   = 0x802f7f60;  // IsInitialized (NSMBW)
+constexpr uint32_t kViTvFormatAddr          = 0x802f7fd0;  // CurrTvMode (NSMBW)
+constexpr uint32_t kViRenderWidthAddr       = 0x802677b4;  // HorVer.DispSizeX (NSMBW)
+constexpr uint32_t kViRenderHeightAddr      = 0x802677b6;  // HorVer.DispSizeY (NSMBW)
+constexpr uint32_t kViXfbWidthAddr          = 0x802677c2;  // HorVer.FBSizeX (NSMBW)
+constexpr uint32_t kViXfbHeightAddr         = 0x802677cc;  // HorVer+0x1C (PanSizeY) (NSMBW)
+constexpr uint32_t kViRetraceCountAddr      = 0x802f800c;  // retraceCount (NSMBW); // matches VIWaitForRetrace/handler
+constexpr uint32_t kViTimingGuardAddr       = 0x802f7f6c;  // IsInitialized+0xC = __VIDimming_All_Clear in NSMBW (offset-matched; MKW name unverified)
+constexpr uint32_t kViPreRetraceCallback    = 0x802f7fe0;  // PreCB (NSMBW)
+constexpr uint32_t kViPostRetraceCallback   = 0x802f7fdc;  // PostCB (NSMBW)
+constexpr uint32_t kViNextFrameBufferAddr   = 0x802f7fc8;  // CurrBufAddr in the SDK layout (offset-matched to MKW) (NSMBW)
+constexpr uint32_t kViNextFrameBufferHwAddr = 0x802677e0;  // HorVer.bufAddr (NSMBW)
+constexpr uint32_t kViRetraceQueueAddr      = 0x802f7fe8;  // retraceQueue (NSMBW); // Thread queue for VIWaitForRetrace
 
 // (MKW gated the post-retrace callback on EGG::BaseSystem::sSystem at 0x80386F60; not used for NSMBW.)
 
@@ -555,90 +555,6 @@ void StartStallWatchdogOnce() {
     });
 }
 
-// NSMBW: report where the game's own loader places its four boot RELs. The translated build was
-// pre-linked for fixed heap addresses (projects/nsmbw/tools/prelink_rels.py); a mismatch means the
-// guest heap layout differs from hardware and translated REL code would run against wrong data.
-// Walks __OSModuleInfoList (0x800030C8) once per retrace until all four have been reported.
-void LogGuestModulesOnce() {
-    struct ExpectedModule { uint32_t id; const char* name; uint32_t image; uint32_t bss; };
-    static constexpr ExpectedModule kExpected[] = {
-        {1, "d_profileNP", 0x807684C0u, 0x8076D460u},
-        {2, "d_basesNP", 0x8076D680u, 0x80990820u},
-        {3, "d_enemiesNP", 0x809A2CC0u, 0x80B11440u},
-        {4, "d_en_bossNP", 0x80B1C940u, 0x80B89AC0u},
-    };
-    static uint32_t s_reported = 0;  // one bit per module id
-    if (s_reported == 0x1Eu) {
-        return;
-    }
-    uint32_t module = 0;
-    if (!Memory::TryRead32(0x800030C8u, module)) {
-        return;
-    }
-    for (int guard = 0; module != 0 && guard < 16; ++guard) {
-        uint32_t id = 0, next = 0, sectionInfo = 0, sectionBytes = 0, bss = 0;
-        if (!Memory::TryRead32(module + 0x00u, id) || !Memory::TryRead32(module + 0x04u, next) ||
-            !Memory::TryRead32(module + 0x10u, sectionInfo) || !Memory::TryRead32(module + 0x30u, sectionBytes)) {
-            return;
-        }
-        const uint32_t bssSection = sectionBytes & 0xFFu;  // OSModuleHeader.bssSection (+0x33)
-        if (bssSection != 0) {
-            Memory::TryRead32(sectionInfo + bssSection * 8u, bss);  // absolute after OSLink
-        }
-        if (id < 32 && (s_reported & (1u << id)) == 0) {
-            s_reported |= 1u << id;
-            const ExpectedModule* expected = nullptr;
-            for (const auto& candidate : kExpected) {
-                if (candidate.id == id) {
-                    expected = &candidate;
-                }
-            }
-            const bool match = expected != nullptr && expected->image == module &&
-                               (bss == 0 || (bss & ~1u) == expected->bss);
-            RT_LOGF(RT_TAG_OS, "REL module %u (%s) linked at image 0x%08X bss 0x%08X: %s\n", id,
-                    expected ? expected->name : "unexpected", module, bss,
-                    match ? "MATCH" : "MISMATCH vs the pre-linked layout");
-        }
-        module = next;
-    }
-}
-
-// NSMBW: log every scene switch (boot, title, world map, stage, ...) with the game's own profile name,
-// so automated bring-up runs show how far the game got without screenshots. dScene_c::m_nextScene and
-// m_nowScene are adjacent halfwords at 0x80428730; dProf_getName reads names from a pointer table.
-void LogSceneChanges() {
-    static uint32_t s_lastScene = 0xFFFFFFFFu;
-    uint32_t sceneWord = 0;
-    if (!Memory::TryRead32(0x80428730u, sceneWord)) {
-        return;
-    }
-    const uint32_t now = sceneWord & 0xFFFFu;
-    if (now == s_lastScene) {
-        return;
-    }
-    s_lastScene = now;
-    GuestProfiler::NoteScene(now);
-    char name[48] = "?";
-    uint32_t namePtr = 0;
-    if (now < 0x300u && Memory::TryRead32(0x80320840u + now * 4u, namePtr) && namePtr != 0) {
-        size_t length = 0;
-        for (uint32_t addr = namePtr; length + 1 < sizeof(name); ++addr) {
-            uint32_t word = 0;
-            if (!Memory::TryRead32(addr & ~3u, word)) {
-                break;
-            }
-            const char c = static_cast<char>((word >> (24 - 8 * (addr & 3u))) & 0xFFu);
-            if (c == '\0') {
-                break;
-            }
-            name[length++] = c;
-        }
-        name[length] = '\0';
-    }
-    RT_LOGF(RT_TAG_VI, "scene -> 0x%03X %s (frame %u)\n", now, name,
-            s_presentedXfbFrames.load(std::memory_order_relaxed));
-}
-
 void AdvanceRetrace(CpuContext* ctx, Clock::time_point retraceStamp, bool serviceAurora) {
     // Prevent re-entry - this can happen if OSWakeupThread triggers SelectThread
     // which goes idle and calls ProcessTimerEvents again
@@ -646,8 +562,6 @@ void AdvanceRetrace(CpuContext* ctx, Clock::time_point retraceStamp, bool servic
         return;
     }
     StartStallWatchdogOnce();
-    LogGuestModulesOnce();
-    LogSceneChanges();
     GameplayOptions::OnRetrace();
 
     uint32_t preCb = 0;
@@ -719,7 +633,7 @@ void AdvanceRetrace(CpuContext* ctx, Clock::time_point retraceStamp, bool servic
         if (logWake) {
             ++s_wakeLogs;
             uint32_t runQueueBits = 0;
-            Memory::TryRead32(0x8042A708u, runQueueBits);  // RunQueueBits (NSMBW)
+            Memory::TryRead32(0x802F7DB8u, runQueueBits);  // RunQueueBits (NSMBW)
             RT_LOGF(RT_TAG_VI, "[retrace %u] woke retrace queue (head 0x%08X) -> RunQueueBits 0x%08X\n",
                     retraceValue, queueHead, runQueueBits);
         }
@@ -1371,13 +1285,13 @@ extern "C" void VIInit_HLE_801b94a4(CpuContext* ctx)
 {
     SeedViStateForInit(ctx, "VIInit_801b94a4");
 }
-PPC_NATIVE_OVERRIDE_VOID(801BC7A0, VIInit_HLE_801b94a4, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(800E56BC, VIInit_HLE_801b94a4, (CpuContext* ctx), (ctx));
 
 extern "C" void __VIInit_HLE_801b9294(CpuContext* ctx)
 {
     SeedViStateForInit(ctx, "__VIInit_801b9294");
 }
-PPC_NATIVE_OVERRIDE_VOID(801BC5A0, __VIInit_HLE_801b9294, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(800E54AC, __VIInit_HLE_801b9294, (CpuContext* ctx), (ctx));
 
 // -----------------------------------------------------------------------------
 // Helper stubs referenced by VIInit switch cases (case D variants).
@@ -1389,7 +1303,9 @@ extern "C" void VIInit_caseD_0_HLE_801b9934(CpuContext* ctx)
     RT_LOG(RT_TAG_VI) << "VIInit_caseD_0_801b9934 stubbed" << std::endl;
 }
 #if 0  // NSMBW: MKW switch-case label; its function is native in NSMBW (was MKW-only)
+#if 0  // Cubello does not link ?
 PPC_NATIVE_OVERRIDE_VOID(801B9934, VIInit_caseD_0_HLE_801b9934, (CpuContext* ctx), (ctx));
+#endif
 #endif
 
 extern "C" void VIInit_caseD_1_HLE_801b993c(CpuContext* ctx)
@@ -1398,7 +1314,9 @@ extern "C" void VIInit_caseD_1_HLE_801b993c(CpuContext* ctx)
     RT_LOG(RT_TAG_VI) << "VIInit_caseD_1_801b993c stubbed" << std::endl;
 }
 #if 0  // NSMBW: MKW switch-case label; its function is native in NSMBW (was MKW-only)
+#if 0  // Cubello does not link ?
 PPC_NATIVE_OVERRIDE_VOID(801B993C, VIInit_caseD_1_HLE_801b993c, (CpuContext* ctx), (ctx));
+#endif
 #endif
 
 extern "C" void VIInit_caseD_2_HLE_801b9944(CpuContext* ctx)
@@ -1407,7 +1325,9 @@ extern "C" void VIInit_caseD_2_HLE_801b9944(CpuContext* ctx)
     RT_LOG(RT_TAG_VI) << "VIInit_caseD_2_801b9944 stubbed" << std::endl;
 }
 #if 0  // NSMBW: MKW switch-case label; its function is native in NSMBW (was MKW-only)
+#if 0  // Cubello does not link ?
 PPC_NATIVE_OVERRIDE_VOID(801B9944, VIInit_caseD_2_HLE_801b9944, (CpuContext* ctx), (ctx));
+#endif
 #endif
 
 // -----------------------------------------------------------------------------
@@ -1426,7 +1346,7 @@ extern "C" void VISetPreRetraceCallback_HLE_801b90f4(CpuContext* ctx)
     }
     ViSetR3(ctx, prev);
 }
-PPC_NATIVE_OVERRIDE_VOID(801BC3E0, VISetPreRetraceCallback_HLE_801b90f4, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(800E530C, VISetPreRetraceCallback_HLE_801b90f4, (CpuContext* ctx), (ctx));
 
 // -----------------------------------------------------------------------------
 // VISetPostRetraceCallback (0x801BC430)
@@ -1444,7 +1364,7 @@ extern "C" void VISetPostRetraceCallback_HLE_801b9138(CpuContext* ctx)
     }
     ViSetR3(ctx, prev);
 }
-PPC_NATIVE_OVERRIDE_VOID(801BC430, VISetPostRetraceCallback_HLE_801b9138, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(800E5350, VISetPostRetraceCallback_HLE_801b9138, (CpuContext* ctx), (ctx));
 
 // -----------------------------------------------------------------------------
 // VIGetDTVStatus (0x801BE070)
@@ -1454,7 +1374,7 @@ extern "C" void VIGetDTVStatus_HLE_801bad38(CpuContext* ctx)
 {
     ViSetR3(ctx, 0); // return 0 -> not ready / disabled
 }
-PPC_NATIVE_OVERRIDE_VOID(801BE070, VIGetDTVStatus_HLE_801bad38, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(800E6FA8, VIGetDTVStatus_HLE_801bad38, (CpuContext* ctx), (ctx));
 
 // -----------------------------------------------------------------------------
 // VIConfigure & related helpers: translate GXRenderModeObj into guest globals.
@@ -1496,7 +1416,7 @@ extern "C" void VIConfigure_HLE_801b9f6c(CpuContext* ctx)
 
     ViSetR3(ctx, 0);
 }
-PPC_NATIVE_OVERRIDE_VOID(801BD280, VIConfigure_HLE_801b9f6c, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(800E6184, VIConfigure_HLE_801b9f6c, (CpuContext* ctx), (ctx));
 
 extern "C" void VIFlush_HLE_801ba9a4(CpuContext* ctx)
 {
@@ -1533,7 +1453,7 @@ extern "C" void VIFlush_HLE_801ba9a4(CpuContext* ctx)
 
     ViSetR3(ctx, 0);
 }
-PPC_NATIVE_OVERRIDE_VOID(801BDCB0, VIFlush_HLE_801ba9a4, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(800E6BBC, VIFlush_HLE_801ba9a4, (CpuContext* ctx), (ctx));
 
 extern "C" void VISetNextFrameBuffer_HLE_801baab8(CpuContext* ctx)
 {
@@ -1548,7 +1468,7 @@ extern "C" void VISetNextFrameBuffer_HLE_801baab8(CpuContext* ctx)
     }
     ViSetR3(ctx, 0);
 }
-PPC_NATIVE_OVERRIDE_VOID(801BDDD0, VISetNextFrameBuffer_HLE_801baab8, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(800E6CD0, VISetNextFrameBuffer_HLE_801baab8, (CpuContext* ctx), (ctx));
 
 extern "C" void VIGetNextFrameBuffer_HLE_801bab24(CpuContext* ctx)
 {
@@ -1563,7 +1483,9 @@ extern "C" void VIGetNextFrameBuffer_HLE_801bab24(CpuContext* ctx)
     VI_HLE_PollRetrace(ctx);
 }
 #if 0  // NSMBW: VIGetNextFrameBuffer is not linked into NSMBW (was MKW-only)
+#if 0  // Cubello does not link ?
 PPC_NATIVE_OVERRIDE_VOID(801BAB24, VIGetNextFrameBuffer_HLE_801bab24, (CpuContext* ctx), (ctx));
+#endif
 #endif
 
 extern "C" void VISetBlack_HLE_801bab2c(CpuContext* ctx)
@@ -1577,7 +1499,7 @@ extern "C" void VISetBlack_HLE_801bab2c(CpuContext* ctx)
     }
     ViSetR3(ctx, 0);
 }
-PPC_NATIVE_OVERRIDE_VOID(801BDE50, VISetBlack_HLE_801bab2c, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(800E6D3C, VISetBlack_HLE_801bab2c, (CpuContext* ctx), (ctx));
 
 extern "C" void VIGetRetraceCount_HLE_801baba4(CpuContext* ctx)
 {
@@ -1590,7 +1512,7 @@ extern "C" void VIGetRetraceCount_HLE_801baba4(CpuContext* ctx)
     ViSetR3(ctx, count);
     VI_HLE_PollRetrace(ctx);
 }
-PPC_NATIVE_OVERRIDE_VOID(801BDED0, VIGetRetraceCount_HLE_801baba4, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(800E6DB4, VIGetRetraceCount_HLE_801baba4, (CpuContext* ctx), (ctx));
 
 extern "C" void VIGetNextField_HLE_801babac(CpuContext* ctx)
 {
@@ -1603,7 +1525,9 @@ extern "C" void VIGetNextField_HLE_801babac(CpuContext* ctx)
     ViSetR3(ctx, fieldOdd ? 1 : 0);
     VI_HLE_PollRetrace(ctx);
 }
+#if 0  // Cubello does not link VIGetNextField
 PPC_NATIVE_OVERRIDE_VOID(801BDEE0, VIGetNextField_HLE_801babac, (CpuContext* ctx), (ctx));
+#endif
 
 extern "C" void VIGetCurrentLine_HLE_801bac48(CpuContext* ctx)
 {
@@ -1636,7 +1560,7 @@ extern "C" void VIGetCurrentLine_HLE_801bac48(CpuContext* ctx)
     }
     ViSetR3(ctx, line);
 }
-PPC_NATIVE_OVERRIDE_VOID(801BDF80, VIGetCurrentLine_HLE_801bac48, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(800E6E58, VIGetCurrentLine_HLE_801bac48, (CpuContext* ctx), (ctx));
 
 extern "C" void VIWaitForRetrace_HLE_801b99ec(CpuContext* ctx)
 {
@@ -1683,4 +1607,4 @@ extern "C" void VIWaitForRetrace_HLE_801b99ec(CpuContext* ctx)
     }
     ViSetR3(cpu, 0);
 }
-PPC_NATIVE_OVERRIDE_VOID(801BCCF0, VIWaitForRetrace_HLE_801b99ec, (CpuContext* ctx), (ctx));
+PPC_NATIVE_OVERRIDE_VOID(800E5C04, VIWaitForRetrace_HLE_801b99ec, (CpuContext* ctx), (ctx));

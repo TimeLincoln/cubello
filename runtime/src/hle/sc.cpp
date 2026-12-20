@@ -50,12 +50,12 @@ uint32_t LookupProductRegion(uint32_t table, uint32_t stride, uint32_t count,
 // 1 still loading, 2 error, or the parse's error).
 uint32_t SC_FinishBackgroundLoad()
 {
-    constexpr uint32_t kBgJobStatus = 0x8042AA50u;  // r13-0x4C30
-    constexpr uint32_t kDirtyFlag = 0x8042AA65u;    // r13-0x4C1B
-    constexpr uint32_t kControl = 0x80396140u;      // the SC control block
-    constexpr uint32_t kConfBuf = 0x803962E0u;      // the working SYSCONF
+    constexpr uint32_t kBgJobStatus = 0x802F82C0u;  // r13-0x4C30
+    constexpr uint32_t kDirtyFlag = 0x802F82D5u;    // r13-0x4C1B
+    constexpr uint32_t kControl = 0x8027E580u;      // the SC control block
+    constexpr uint32_t kConfBuf = 0x8027E720u;      // the working SYSCONF
     constexpr uint32_t kConfSize = 0x4000u;
-    constexpr uint32_t kParseConfBuf = 0x801DBEB0u;
+    constexpr uint32_t kParseConfBuf = 0x80101570u;
     const uint8_t status = Memory::Read8(kBgJobStatus);
     if (status != 3) {
         return status;
@@ -99,7 +99,7 @@ extern "C" uint32_t SCCheckStatus_HLE()
     return 0;
 }
 
-PPC_NATIVE_OVERRIDE(801DB8E0, SCCheckStatus_HLE, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(80100FBC, SCCheckStatus_HLE, uint32_t, (), ());
 
 // 0x801DD1D0 -> SCGetAspectRatio()
 // Returns: 0 = 4:3, 1 = 16:9. The display settings' aspect at boot: 16:9 and Fill both run the
@@ -109,7 +109,7 @@ extern "C" uint32_t SCGetAspectRatio_HLE()
     return DisplaySettings::GameWidescreen() ? 1u : 0u;
 }
 
-PPC_NATIVE_OVERRIDE(801DD1D0, SCGetAspectRatio_HLE, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(80102880, SCGetAspectRatio_HLE, uint32_t, (), ());
 
 // 0x801DD2B0 -> SCGetEuRgb60Mode()
 // Returns: 0 = PAL50, 1 = PAL60/RGB60
@@ -121,7 +121,9 @@ extern "C" uint32_t SCGetEuRgb60Mode_HLE()
     return 1;
 }
 
+#if 0  // Cubello does not link SCGetEuRgb60Mode
 PPC_NATIVE_OVERRIDE(801DD2B0, SCGetEuRgb60Mode_HLE, uint32_t, (), ());
+#endif
 
 // 0x801DD320 -> SCGetLanguage()
 // The console language (SC_LANG_*: 1 English, 3 French, 4 Spanish; the USA disc has EngUS, FraUS
@@ -140,17 +142,17 @@ extern "C" uint32_t SCGetLanguage_HLE()
     return language;
 }
 
-PPC_NATIVE_OVERRIDE(801DD320, SCGetLanguage_HLE, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(80102954, SCGetLanguage_HLE, uint32_t, (), ());
 
 // Expose the selected emulated NAND identity through the SDK SC APIs.
 
 extern "C" uint32_t SCGetProductArea_HLE()
 {
-    return LookupProductRegion(0x80343A08u, 5, 13,  // SC area table {code, "JPN"...} (NSMBW)
+    return LookupProductRegion(0x8022E180u, 5, 13,  // SC area table {code, "JPN"...} (NSMBW)
                                RuntimeConsoleIdentity::Current().area);
 }
 
-PPC_NATIVE_OVERRIDE(801DD860, SCGetProductArea_HLE, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(80102E1C, SCGetProductArea_HLE, uint32_t, (), ());
 
 #if 0  // NSMBW: SCGetProductCode is not linked into NSMBW; this wrote MKW's SC CODE buffer
 extern "C" uint32_t SCGetProductCode_HLE()
@@ -169,7 +171,9 @@ extern "C" uint32_t SCGetProductCode_HLE()
 #endif
 
 #if 0  // NSMBW: SCGetProductCode is not linked into NSMBW (was MKW-only)
+#if 0  // Cubello does not link ?
 PPC_NATIVE_OVERRIDE(801B2424, SCGetProductCode_HLE, uint32_t, (), ());
+#endif
 #endif
 
 extern "C" uint32_t SCGetProductSN_HLE(uint32_t serialAddress)
@@ -181,16 +185,18 @@ extern "C" uint32_t SCGetProductSN_HLE(uint32_t serialAddress)
 }
 
 #if 0  // NSMBW: SCGetProductSN is not linked into NSMBW (was MKW-only)
+#if 0  // Cubello does not link ?
 PPC_NATIVE_OVERRIDE(801B2460, SCGetProductSN_HLE, uint32_t, (uint32_t serialAddress), (serialAddress));
+#endif
 #endif
 
 extern "C" uint32_t SCGetProductGameRegion_HLE()
 {
-    return LookupProductRegion(0x80343A50u, 4, 4,  // SC game-region table {code, "JP"...} (NSMBW)
+    return LookupProductRegion(0x8022E1C8u, 4, 4,  // SC game-region table {code, "JP"...} (NSMBW)
                                RuntimeConsoleIdentity::Current().gameRegion);
 }
 
-PPC_NATIVE_OVERRIDE(801DD940, SCGetProductGameRegion_HLE, uint32_t, (), ());
+PPC_NATIVE_OVERRIDE(80102EA0, SCGetProductGameRegion_HLE, uint32_t, (), ());
 
 // These stubs make the game think all titles are installed; otherwise it checks title ID
 // 0x00010004524d4350 ("RMCP", Mario Kart Wii PAL) and reports error code 5.
@@ -205,7 +211,9 @@ extern "C" uint32_t OS__IsTitleInstalled(uint32_t titleIdHi, uint32_t titleIdLo)
 }
 
 #if 0  // NSMBW: OSIsTitleInstalled is not linked into NSMBW (was MKW-only)
+#if 0  // Cubello does not link ?
 PPC_NATIVE_OVERRIDE(801AE4A0, OS__IsTitleInstalled, uint32_t, (uint32_t titleIdHi, uint32_t titleIdLo), (titleIdHi, titleIdLo));
+#endif
 #endif
 
 // 0x801AD1D4 -> OS__CheckInstall(requiredBlocks, titleIdHi, titleIdLo, outFlagsPtr): returns 0 with
@@ -222,5 +230,7 @@ extern "C" uint32_t OS__CheckInstall(uint32_t requiredBlocks, uint32_t titleIdHi
 }
 
 #if 0  // NSMBW: OSCheckInstall is not linked into NSMBW (was MKW-only)
+#if 0  // Cubello does not link ?
 PPC_NATIVE_OVERRIDE(801AD1D4, OS__CheckInstall, uint32_t, (uint32_t requiredBlocks, uint32_t titleIdHi, uint32_t titleIdLo, uint32_t outFlagsPtr), (requiredBlocks, titleIdHi, titleIdLo, outFlagsPtr));
+#endif
 #endif

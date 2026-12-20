@@ -12,5 +12,7 @@ extern "C" uint32_t Stub_8002001C(uint32_t ctx, int code)
 }
 
 #if 0  // NSMBW: Stub is not linked into NSMBW (was MKW-only)
+#if 0  // Cubello does not link ?
 PPC_NATIVE_OVERRIDE(8002001C, Stub_8002001C, uint32_t, (uint32_t ctx, int code), (ctx, code));
+#endif
 #endif

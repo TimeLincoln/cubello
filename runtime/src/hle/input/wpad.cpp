@@ -80,31 +80,31 @@ extern "C" int32_t WPADGetStatus_HLE()
     // Reading r3 here would leak a caller's stale register value into the result.
     return g_state.contract.GetLibraryStatus();
 }
-extern "C" void func_801DFB30(CpuContext* ctx);  // the translated WPADGetStatus
+extern "C" void func_80139004(CpuContext* ctx);  // the translated WPADGetStatus
 extern "C" void WPADGetStatus_Native_801dfb30(CpuContext* ctx)
 {
     if (BtPassthrough::Active()) {
-        func_801DFB30(ctx);
+        func_80139004(ctx);
         return;
     }
     ctx->gpr[3] = static_cast<uint32_t>(WPADGetStatus_HLE());
 }
-REGISTER_NATIVE_FUNCTION_AS(0x801DFB30, WPADGetStatus_Native_801dfb30, "WPADGetStatus_Native_801dfb30");
+REGISTER_NATIVE_FUNCTION_AS(0x80139004, WPADGetStatus_Native_801dfb30, "WPADGetStatus_Native_801dfb30");
 
 extern "C" uint32_t WPADGetDpdSensitivity_HLE()
 {
     return static_cast<uint32_t>(g_state.dpdSensitivity);
 }
-extern "C" void func_801E3890(CpuContext* ctx);  // the translated WPADGetDpdSensitivity
+extern "C" void func_8013CBCC(CpuContext* ctx);  // the translated WPADGetDpdSensitivity
 extern "C" void WPADGetDpdSensitivity_Native_801e3890(CpuContext* ctx)
 {
     if (BtPassthrough::Active()) {
-        func_801E3890(ctx);
+        func_8013CBCC(ctx);
         return;
     }
     ctx->gpr[3] = WPADGetDpdSensitivity_HLE();
 }
-REGISTER_NATIVE_FUNCTION_AS(0x801E3890, WPADGetDpdSensitivity_Native_801e3890, "WPADGetDpdSensitivity_Native_801e3890");
+REGISTER_NATIVE_FUNCTION_AS(0x8013CBCC, WPADGetDpdSensitivity_Native_801e3890, "WPADGetDpdSensitivity_Native_801e3890");
 
 extern "C" int32_t WPADInitSub_HLE()
 {
@@ -115,7 +115,9 @@ extern "C" int32_t WPADInitSub_HLE()
     return kStatusOk;
 }
 #if 0  // NSMBW: WPADInitSub is not linked into NSMBW (was MKW-only)
+#if 0  // Cubello does not link ?
 PPC_NATIVE_OVERRIDE(801BF3B4, WPADInitSub_HLE, int32_t, (), ());
+#endif
 #endif
 
 extern "C" int32_t WPADInit_HLE()
@@ -123,8 +125,8 @@ extern "C" int32_t WPADInit_HLE()
     // __wpadInitSub's speaker volume (_wpadSpeakerVol): the console's setting
     // (SCGetWpadSpeakerVolume, 89 without one), what WPADGetSpeakerVolume hands the game's remote
     // speaker manager. Left at 0, the game sends no sound to the remotes at all (#18).
-    constexpr uint32_t kScGetWpadSpeakerVolume = 0x801DD670u;
-    constexpr uint32_t kWpadSpeakerVolume = 0x8042AAB7u;
+    constexpr uint32_t kScGetWpadSpeakerVolume = 0x80102C54u;
+    constexpr uint32_t kWpadSpeakerVolume = 0x802F8372u;
     GuestInterruptCallbackContext call;
     InvokeIndirectCpu(kScGetWpadSpeakerVolume, call.get());
     const auto volume = static_cast<uint8_t>(call.get()->gpr[3]);
@@ -133,36 +135,36 @@ extern "C" int32_t WPADInit_HLE()
     return InitializeWpadLibrary();
 }
 uint32_t SC_FinishBackgroundLoad();  // hle/sc.cpp
-extern "C" void func_801DFA50(CpuContext* ctx);  // the translated WPADInit
+extern "C" void func_80138F84(CpuContext* ctx);  // the translated WPADInit
 extern "C" void WPADInit_Native_801dfa50(CpuContext* ctx)
 {
     if (BtPassthrough::Active()) {
         BtPassthrough::BeforeGameWpadInit();
         SC_FinishBackgroundLoad();  // the SYSCONF with the paired remotes, parsed before WPAD reads it
-        func_801DFA50(ctx);
+        func_80138F84(ctx);
         // _wpadSpeakerVol as the game's own __wpadInitSub set it: SYSCONF's BT.SPKV (0x58 = 88) once
         // SC has loaded the passthrough's SYSCONF, the SDK's default 89 if it hasn't.
-        RT_LOGF(RT_TAG_AUDIO, "remote speaker volume %u (the game's own WPAD)\n", Memory::Read8(0x8042AAB7u));
+        RT_LOGF(RT_TAG_AUDIO, "remote speaker volume %u (the game's own WPAD)\n", Memory::Read8(0x802F8372u));
         return;
     }
     ctx->gpr[3] = static_cast<uint32_t>(WPADInit_HLE());
 }
-REGISTER_NATIVE_FUNCTION_AS(0x801DFA50, WPADInit_Native_801dfa50, "WPADInit_Native_801dfa50");
+REGISTER_NATIVE_FUNCTION_AS(0x80138F84, WPADInit_Native_801dfa50, "WPADInit_Native_801dfa50");
 
 extern "C" int32_t WUDGetStatus_HLE()
 {
     return WpadContract::kStatusReady;
 }
-extern "C" void func_801F3530(CpuContext* ctx);  // the translated WUDGetStatus
+extern "C" void func_80146DD0(CpuContext* ctx);  // the translated WUDGetStatus
 extern "C" void WUDGetStatus_Native_801f3530(CpuContext* ctx)
 {
     if (BtPassthrough::Active()) {
-        func_801F3530(ctx);
+        func_80146DD0(ctx);
         return;
     }
     ctx->gpr[3] = static_cast<uint32_t>(WUDGetStatus_HLE());
 }
-REGISTER_NATIVE_FUNCTION_AS(0x801F3530, WUDGetStatus_Native_801f3530, "WUDGetStatus_Native_801f3530");
+REGISTER_NATIVE_FUNCTION_AS(0x80146DD0, WUDGetStatus_Native_801f3530, "WUDGetStatus_Native_801f3530");
 
 // WPADGetDataFormat reads the per-channel format set by WPADSetDataFormat. Can't reuse the
 // translated SDK implementation: it dereferences Bluetooth control blocks that HLE'd WPADInit
@@ -171,32 +173,32 @@ extern "C" int32_t WPADGetDataFormat_HLE(uint32_t chan)
 {
     return g_state.contract.GetDataFormat(chan);
 }
-extern "C" void func_801E1150(CpuContext* ctx);  // the translated WPADGetDataFormat
+extern "C" void func_8013A484(CpuContext* ctx);  // the translated WPADGetDataFormat
 extern "C" void WPADGetDataFormat_Native_801e1150(CpuContext* ctx)
 {
     if (BtPassthrough::Active()) {
-        func_801E1150(ctx);
+        func_8013A484(ctx);
         return;
     }
     ctx->gpr[3] = static_cast<uint32_t>(WPADGetDataFormat_HLE(ctx->gpr[3]));
 }
-REGISTER_NATIVE_FUNCTION_AS(0x801E1150, WPADGetDataFormat_Native_801e1150, "WPADGetDataFormat_Native_801e1150");
+REGISTER_NATIVE_FUNCTION_AS(0x8013A484, WPADGetDataFormat_Native_801e1150, "WPADGetDataFormat_Native_801e1150");
 
 // WPADSetDataFormat: records the per-channel data format the game asked for.
 extern "C" int32_t WPADSetDataFormat_HLE(uint32_t chan, int32_t format)
 {
     return g_state.contract.SetDataFormat(chan, format);
 }
-extern "C" void func_801E11A0(CpuContext* ctx);  // the translated WPADSetDataFormat
+extern "C" void func_8013A4CC(CpuContext* ctx);  // the translated WPADSetDataFormat
 extern "C" void WPADSetDataFormat_Native_801e11a0(CpuContext* ctx)
 {
     if (BtPassthrough::Active()) {
-        func_801E11A0(ctx);
+        func_8013A4CC(ctx);
         return;
     }
     ctx->gpr[3] = static_cast<uint32_t>(WPADSetDataFormat_HLE(ctx->gpr[3], static_cast<int32_t>(ctx->gpr[4])));
 }
-REGISTER_NATIVE_FUNCTION_AS(0x801E11A0, WPADSetDataFormat_Native_801e11a0, "WPADSetDataFormat_Native_801e11a0");
+REGISTER_NATIVE_FUNCTION_AS(0x8013A4CC, WPADSetDataFormat_Native_801e11a0, "WPADSetDataFormat_Native_801e11a0");
 
 // WPADProbe: reports the extension type of a Bluetooth remote on `chan`, or no controller.
 extern "C" int32_t WPADProbe_HLE(uint32_t chan, uint32_t typePtr)
@@ -243,16 +245,16 @@ extern "C" int32_t WPADProbe_HLE(uint32_t chan, uint32_t typePtr)
     }
     return WpadContract::kErrorNoController;
 }
-extern "C" void func_801E0F40(CpuContext* ctx);  // the translated WPADProbe
+extern "C" void func_8013A2C0(CpuContext* ctx);  // the translated WPADProbe
 extern "C" void WPADProbe_Native_801e0f40(CpuContext* ctx)
 {
     if (BtPassthrough::Active()) {
-        func_801E0F40(ctx);
+        func_8013A2C0(ctx);
         return;
     }
     ctx->gpr[3] = static_cast<uint32_t>(WPADProbe_HLE(ctx->gpr[3], ctx->gpr[4]));
 }
-REGISTER_NATIVE_FUNCTION_AS(0x801E0F40, WPADProbe_Native_801e0f40, "WPADProbe_Native_801e0f40");
+REGISTER_NATIVE_FUNCTION_AS(0x8013A2C0, WPADProbe_Native_801e0f40, "WPADProbe_Native_801e0f40");
 
 extern "C" bool PAD_HLE_RumbleEnabled();
 #if defined(__ANDROID__)
@@ -300,16 +302,16 @@ extern "C" void WPADControlMotor_HLE(uint32_t chan, uint32_t command)
     }
 #endif
 }
-extern "C" void func_801E14E0(CpuContext* ctx);  // the translated WPADControlMotor
+extern "C" void func_8013A7F4(CpuContext* ctx);  // the translated WPADControlMotor
 extern "C" void WPADControlMotor_Native_801e14e0(CpuContext* ctx)
 {
     if (BtPassthrough::Active()) {
-        func_801E14E0(ctx);
+        func_8013A7F4(ctx);
         return;
     }
     WPADControlMotor_HLE(ctx->gpr[3], ctx->gpr[4]);
 }
-REGISTER_NATIVE_FUNCTION_AS(0x801E14E0, WPADControlMotor_Native_801e14e0, "WPADControlMotor_Native_801e14e0");
+REGISTER_NATIVE_FUNCTION_AS(0x8013A7F4, WPADControlMotor_Native_801e14e0, "WPADControlMotor_Native_801e14e0");
 
 extern "C" int32_t WPADGetInfoAsync_HLE(uint32_t chan, uint32_t infoPtr, uint32_t callback)
 {
@@ -320,16 +322,16 @@ extern "C" int32_t WPADGetInfoAsync_HLE(uint32_t chan, uint32_t infoPtr, uint32_
     (void)infoPtr;
     return CompleteWpadRequest(chan, callback, WpadContract::kErrorNoController);
 }
-extern "C" void func_801E12C0(CpuContext* ctx);  // the translated WPADGetInfoAsync
+extern "C" void func_8013A5D4(CpuContext* ctx);  // the translated WPADGetInfoAsync
 extern "C" void WPADGetInfoAsync_Native_801e12c0(CpuContext* ctx)
 {
     if (BtPassthrough::Active()) {
-        func_801E12C0(ctx);
+        func_8013A5D4(ctx);
         return;
     }
     ctx->gpr[3] = static_cast<uint32_t>(WPADGetInfoAsync_HLE(ctx->gpr[3], ctx->gpr[4], ctx->gpr[5]));
 }
-REGISTER_NATIVE_FUNCTION_AS(0x801E12C0, WPADGetInfoAsync_Native_801e12c0, "WPADGetInfoAsync_Native_801e12c0");
+REGISTER_NATIVE_FUNCTION_AS(0x8013A5D4, WPADGetInfoAsync_Native_801e12c0, "WPADGetInfoAsync_Native_801e12c0");
 
 extern "C" int32_t WPADControlLed_HLE(uint32_t chan, uint32_t ledMask, uint32_t callback)
 {
@@ -339,16 +341,16 @@ extern "C" int32_t WPADControlLed_HLE(uint32_t chan, uint32_t ledMask, uint32_t 
     (void)ledMask;
     return CompleteWpadRequest(chan, callback, WpadContract::kErrorNoController);
 }
-extern "C" void func_801E1630(CpuContext* ctx);  // the translated WPADControlLed
+extern "C" void func_8013A928(CpuContext* ctx);  // the translated WPADControlLed
 extern "C" void WPADControlLed_Native_801e1630(CpuContext* ctx)
 {
     if (BtPassthrough::Active()) {
-        func_801E1630(ctx);
+        func_8013A928(ctx);
         return;
     }
     ctx->gpr[3] = static_cast<uint32_t>(WPADControlLed_HLE(ctx->gpr[3], ctx->gpr[4], ctx->gpr[5]));
 }
-REGISTER_NATIVE_FUNCTION_AS(0x801E1630, WPADControlLed_Native_801e1630, "WPADControlLed_Native_801e1630");
+REGISTER_NATIVE_FUNCTION_AS(0x8013A928, WPADControlLed_Native_801e1630, "WPADControlLed_Native_801e1630");
 
 extern "C" int32_t WPADStartSimpleSync_HLE()
 {
@@ -359,10 +361,14 @@ extern "C" int32_t WPADStartSimpleSync_HLE()
     return 1;
 }
 #if 0  // NSMBW: WPADStartSimpleSync is not linked into NSMBW (was MKW-only)
+#if 0  // Cubello does not link ?
 PPC_NATIVE_OVERRIDE(801BF634, WPADStartSimpleSync_HLE, int32_t, (), ()); // WUDStartSyncSimple
 #endif
+#endif
 #if 0  // NSMBW: WPADStartSimpleSync is not linked into NSMBW (was MKW-only)
+#if 0  // Cubello does not link ?
 PPC_NATIVE_OVERRIDE(801BF638, WPADStartSimpleSync_HLE, int32_t, (), ()); // WPADStartSimpleSync (HBM)
+#endif
 #endif
 
 // due to multiplayer controller screen hle this to avoid startsyncdevice to return fail every frame
@@ -387,7 +393,9 @@ extern "C" void WPADStopSimpleSync_Native_801dfad0(CpuContext* ctx)
     }
     ctx->gpr[3] = static_cast<uint32_t>(WPADStopSimpleSync_HLE());
 }
+#if 0  // Cubello does not link WPADStopSimpleSync
 REGISTER_NATIVE_FUNCTION_AS(0x801DFAD0, WPADStopSimpleSync_Native_801dfad0, "WPADStopSimpleSync_Native_801dfad0");
+#endif
 
 // ---- The remote speaker (wpad_speaker.h) ----
 //
@@ -435,7 +443,7 @@ void SetUpRealSpeaker(uint32_t chan)
     SendReport(chan, {0x19, 0x04});  // muted while it is configured
     WriteRegister(chan, 0xA20009, {0x01});
     WriteRegister(chan, 0xA20001, {0x80});
-    const uint8_t volume = Memory::Read8(0x8042AAB7u);
+    const uint8_t volume = Memory::Read8(0x802F8372u);
     WriteRegister(chan, 0xA20001, {0x00, 0x00, 0xD0, 0x07, volume, 0x0C, 0x0E});  // the SDK's config
     SendReport(chan, {0x19, 0x00});  // unmuted
 }
@@ -501,46 +509,46 @@ extern "C" int32_t WPADControlSpeaker_HLE(uint32_t chan, uint32_t command, uint3
     }
     return kStatusOk;
 }
-extern "C" void func_801E1E20(CpuContext* ctx);  // the translated WPADControlSpeaker
+extern "C" void func_8013B160(CpuContext* ctx);  // the translated WPADControlSpeaker
 extern "C" void WPADControlSpeaker_Native_801e1e20(CpuContext* ctx)
 {
     if (BtPassthrough::Active()) {
-        func_801E1E20(ctx);
+        func_8013B160(ctx);
         return;
     }
     ctx->gpr[3] = static_cast<uint32_t>(WPADControlSpeaker_HLE(ctx->gpr[3], ctx->gpr[4], ctx->gpr[5]));
 }
-REGISTER_NATIVE_FUNCTION_AS(0x801E1E20, WPADControlSpeaker_Native_801e1e20, "WPADControlSpeaker_Native_801e1e20");
+REGISTER_NATIVE_FUNCTION_AS(0x8013B160, WPADControlSpeaker_Native_801e1e20, "WPADControlSpeaker_Native_801e1e20");
 
 extern "C" int32_t WPADIsSpeakerEnabled_HLE(uint32_t chan)
 {
     return chan < g_speakers.size() && g_speakers[chan].on.load(std::memory_order_relaxed) ? 1 : 0;
 }
-extern "C" void func_801E1DD0(CpuContext* ctx);  // the translated WPADIsSpeakerEnabled
+extern "C" void func_8013B11C(CpuContext* ctx);  // the translated WPADIsSpeakerEnabled
 extern "C" void WPADIsSpeakerEnabled_Native_801e1dd0(CpuContext* ctx)
 {
     if (BtPassthrough::Active()) {
-        func_801E1DD0(ctx);
+        func_8013B11C(ctx);
         return;
     }
     ctx->gpr[3] = static_cast<uint32_t>(WPADIsSpeakerEnabled_HLE(ctx->gpr[3]));
 }
-REGISTER_NATIVE_FUNCTION_AS(0x801E1DD0, WPADIsSpeakerEnabled_Native_801e1dd0, "WPADIsSpeakerEnabled_Native_801e1dd0");
+REGISTER_NATIVE_FUNCTION_AS(0x8013B11C, WPADIsSpeakerEnabled_Native_801e1dd0, "WPADIsSpeakerEnabled_Native_801e1dd0");
 
 extern "C" int32_t WPADCanSendStreamData_HLE(uint32_t chan)
 {
     return WPADIsSpeakerEnabled_HLE(chan);
 }
-extern "C" void func_801E35F0(CpuContext* ctx);  // the translated WPADCanSendStreamData
+extern "C" void func_8013C938(CpuContext* ctx);  // the translated WPADCanSendStreamData
 extern "C" void WPADCanSendStreamData_Native_801e35f0(CpuContext* ctx)
 {
     if (BtPassthrough::Active()) {
-        func_801E35F0(ctx);
+        func_8013C938(ctx);
         return;
     }
     ctx->gpr[3] = static_cast<uint32_t>(WPADCanSendStreamData_HLE(ctx->gpr[3]));
 }
-REGISTER_NATIVE_FUNCTION_AS(0x801E35F0, WPADCanSendStreamData_Native_801e35f0, "WPADCanSendStreamData_Native_801e35f0");
+REGISTER_NATIVE_FUNCTION_AS(0x8013C938, WPADCanSendStreamData_Native_801e35f0, "WPADCanSendStreamData_Native_801e35f0");
 
 // One packet of the game's ADPCM stream (20 bytes, 40 samples). A real remote gets it as output
 // report 0x18; anywhere else the mixer already plays the same sound from the remote's bus.
@@ -573,16 +581,16 @@ extern "C" int32_t WPADSendStreamData_HLE(uint32_t chan, uint32_t bufferPtr, uin
     }
     return kStatusOk;
 }
-extern "C" void func_801E3680(CpuContext* ctx);  // the translated WPADSendStreamData
+extern "C" void func_8013C9BC(CpuContext* ctx);  // the translated WPADSendStreamData
 extern "C" void WPADSendStreamData_Native_801e3680(CpuContext* ctx)
 {
     if (BtPassthrough::Active()) {
-        func_801E3680(ctx);
+        func_8013C9BC(ctx);
         return;
     }
     ctx->gpr[3] = static_cast<uint32_t>(WPADSendStreamData_HLE(ctx->gpr[3], ctx->gpr[4], ctx->gpr[5]));
 }
-REGISTER_NATIVE_FUNCTION_AS(0x801E3680, WPADSendStreamData_Native_801e3680, "WPADSendStreamData_Native_801e3680");
+REGISTER_NATIVE_FUNCTION_AS(0x8013C9BC, WPADSendStreamData_Native_801e3680, "WPADSendStreamData_Native_801e3680");
 
 extern "C" uint32_t WPADSetSyncDeviceCallback_HLE(uint32_t callback)
 {
@@ -591,5 +599,7 @@ extern "C" uint32_t WPADSetSyncDeviceCallback_HLE(uint32_t callback)
     return previous;
 }
 #if 0  // NSMBW: WPADSetSyncDeviceCallback is not linked into NSMBW (was MKW-only)
+#if 0  // Cubello does not link ?
 PPC_NATIVE_OVERRIDE(801BF640, WPADSetSyncDeviceCallback_HLE, uint32_t, (uint32_t callback), (callback));
+#endif
 #endif

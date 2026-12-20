@@ -97,7 +97,8 @@ internal sealed class TranslationProjectConfig
         var translation = new ProjectTranslation(
             entryPoints,
             functionMapPath,
-            dto.Translation?.AllowUnsupportedInstructions ?? false);
+            dto.Translation?.AllowUnsupportedInstructions ?? false,
+            dto.Translation?.CatchMap is { Path: not null } catchMapDto ? ResolvePath(workspaceRoot, catchMapDto.Path) : null);
 
         var abiDirectories = (dto.Runtime?.NativeAbiDirectories ?? [])
             .Select(pathValue => ResolvePath(workspaceRoot, pathValue))
@@ -405,6 +406,8 @@ internal sealed class TranslationProjectConfig
     {
         public List<string>? EntryPoints { get; init; }
         public FunctionMapDto? FunctionMap { get; init; }
+        // Optional: where the image's C++ exception tables can land (CatchLandings).
+        public FunctionMapDto? CatchMap { get; init; }
         public bool? AllowUnsupportedInstructions { get; init; }
     }
 
@@ -475,7 +478,8 @@ internal sealed record ProjectInputs(ProjectBinaryInput Dol, ProjectRelInput? Re
 internal sealed record ProjectTranslation(
     IReadOnlyList<uint> EntryPoints,
     string? FunctionMapPath,
-    bool AllowUnsupportedInstructions);
+    bool AllowUnsupportedInstructions,
+    string? CatchMapPath = null);
 internal sealed record ProjectRuntime(
     IReadOnlyList<string> NativeAbiDirectories,
     string NativeRegistrationRoot,

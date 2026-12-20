@@ -135,6 +135,8 @@ public sealed class PpcDisassembler : IDisposable
         worklist.Enqueue(entryPoint);
 
         var endAddress = entryPoint + (uint)available;
+        // A catch block may go back into the part of its function that precedes it.
+        var lowerBound = Analysis.CatchLandings.Current.LowerBound(entryPoint);
 
         // Ordered view used by jump-table recognition, rebuilt lazily when the decoded set grows.
         List<PpcInstruction>? orderedCache = null;
@@ -159,7 +161,7 @@ public sealed class PpcDisassembler : IDisposable
             }
 
             var cursor = worklist.Dequeue();
-            while (cursor >= entryPoint && cursor < endAddress)
+            while (cursor >= lowerBound && cursor < endAddress)
             {
                 if (reachable.Count >= maxInstructions)
                 {
@@ -210,7 +212,7 @@ public sealed class PpcDisassembler : IDisposable
                         orderedCacheCount = instructionMap.Count;
                     }
 
-                    if (JumpTableDetector.TryRecognize(orderedCache, indexByAddressCache, ins.Address, entryPoint, endAddress, image, out var jtTargets))
+                    if (JumpTableDetector.TryRecognize(orderedCache, indexByAddressCache, ins.Address, lowerBound, endAddress, image, out var jtTargets))
                     {
                         ins = new PpcInstruction(ins.Address, ins.Word, ins.Mnemonic, ins.Operands, jtTargets, isReturn: false, ins.IsCall, ins.IsConditionalBranch);
                         instructionMap[ins.Address] = ins;

@@ -25,6 +25,8 @@ translation:
     - 0x8000403C
   function_map:
     path: projects/cubello/MAP.txt
+  catch_map:
+    path: projects/cubello/CATCHES.txt
   allow_unsupported_instructions: false
 
 runtime:

@@ -54,3 +54,22 @@ PPC_NATIVE_OVERRIDE(800E9D74, PAD__Read_Cubello, uint32_t, (uint32_t statuses), 
 
 extern "C" uint32_t PAD__Reset_Cubello(uint32_t) { return 1; }
 PPC_NATIVE_OVERRIDE(800E9C6C, PAD__Reset_Cubello, uint32_t, (uint32_t mask), (mask));
+
+// NANDGetAvailableArea / NANDGetFreeArea: what an almost empty console reports.
+extern "C" int32_t NAND__GetAvailableArea_Cubello(uint32_t blocks, uint32_t inodes) {
+    if (blocks != 0) Memory::Write32(blocks, 0x400);
+    if (inodes != 0) Memory::Write32(inodes, 0x20);
+    return 0;
+}
+PPC_NATIVE_OVERRIDE(80100838, NAND__GetAvailableArea_Cubello, int32_t, (uint32_t blocks, uint32_t inodes), (blocks, inodes));
+
+extern "C" int32_t NAND__GetFreeArea_Cubello(uint32_t bytes, uint32_t inodes) {
+    if (bytes != 0) Memory::Write32(bytes, 0x4000 * 2048);
+    if (inodes != 0) Memory::Write32(inodes, 4000);
+    return 0;
+}
+PPC_NATIVE_OVERRIDE(800FE3C8, NAND__GetFreeArea_Cubello, int32_t, (uint32_t bytes, uint32_t inodes), (bytes, inodes));
+
+// NANDChangeDir: the game only ever changes to its own data folder, where relative paths already go.
+extern "C" int32_t NAND__ChangeDir_Cubello(uint32_t) { return 0; }
+PPC_NATIVE_OVERRIDE(800FFFF0, NAND__ChangeDir_Cubello, int32_t, (uint32_t path), (path));

@@ -335,7 +335,9 @@ void SystemBridge::Initialize() {
     RT_LOG(RT_TAG_RUNTIME) << "Running static constructors for main DOL..." << std::endl;
 
     const uint32_t dolCtorStart = 0x801DD6E0;  // Cubello .ctors
-    const uint32_t dolCtorEnd = 0x801DD7C0;
+    // The game clears its .bss and then runs the list itself (__init_cpp): a pass here would be undone
+    // for .bss but not for .data, and its exception tables would stay unregistered.
+    const uint32_t dolCtorEnd = dolCtorStart;
 
     int dolCount = 0;
     for (uint32_t addr = dolCtorStart; addr < dolCtorEnd; addr += 4) {

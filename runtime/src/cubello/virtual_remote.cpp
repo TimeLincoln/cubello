@@ -22,8 +22,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <mutex>
+#include <sstream>
+#include <string>
+#include <vector>
 
 namespace VirtualRemote {
 namespace {
@@ -125,6 +129,37 @@ uint32_t ReadGamepad(SDL_Gamepad* pad, float dt) {
     }
     return hold;
 }
+
+// CUBELLO_INPUT="ms:x,y,buttons[;...]": scripted input for tests. From each time on, the pointer is
+// at x,y (-1..1) and the WPAD buttons (hex) are held.
+bool Scripted(uint32_t& hold) {
+    struct Step { uint64_t ms; float x, y; unsigned buttons; };
+    static const std::vector<Step> steps = [] {
+        std::vector<Step> out;
+        const char* text = std::getenv("CUBELLO_INPUT");
+        std::stringstream in(text != nullptr ? text : "");
+        for (std::string part; std::getline(in, part, ';');) {
+            unsigned long long ms = 0;
+            Step step{};
+            if (std::sscanf(part.c_str(), "%llu:%f,%f,%x", &ms, &step.x, &step.y, &step.buttons) == 4) {
+                step.ms = ms;
+                out.push_back(step);
+            }
+        }
+        return out;
+    }();
+    if (steps.empty()) return false;
+    static const uint64_t start = SDL_GetTicks();
+    const uint64_t now = SDL_GetTicks() - start;
+    hold = 0;
+    for (const Step& step : steps) {
+        if (now < step.ms) break;
+        g_x = step.x;
+        g_y = step.y;
+        hold = step.buttons;
+    }
+    return true;
+}
 } // namespace
 
 bool Present(uint32_t chan) { return chan == 0; }
@@ -152,6 +187,7 @@ bool Sample(uint32_t chan, WiiRemoteInput::KpadSample& sample) {
         }
         SDL_free(ids);
     }
+    Scripted(hold);
     g_x = std::clamp(g_x, -1.0f, 1.0f);
     g_y = std::clamp(g_y, -1.0f, 1.0f);
 

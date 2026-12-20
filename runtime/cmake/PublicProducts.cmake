@@ -137,6 +137,8 @@ foreach(source IN LISTS SOURCES)
     set_source_files_properties("${source}" PROPERTIES UNITY_GROUP "${runtime_group}")
 endforeach()
 # PPC semantic sources are excluded from unity/PCH and configured in CMakeLists.txt.
+# Made from the game: objects of their own, so that a package can hold all the others (projects/cubello/launcher).
+set_source_files_properties("${DATA_INIT_FILE}" "${GUEST_SYMBOL_TABLE_FILE}" PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 set_target_properties(mkw_runtime_common PROPERTIES UNITY_BUILD ON UNITY_BUILD_MODE GROUP)
 target_precompile_headers(mkw_runtime_common PRIVATE "${MKW_RUNTIME_SOURCE_DIR}/include/mkw_pch.h")
 mkw_apply_common_compile_options(mkw_runtime_common)
@@ -349,7 +351,7 @@ if(MKW_PLATFORM_WINDOWS)
     # default of the executable's first icon, the game window. The manifest (1 24) gives the
     # first-start game picker Common Controls 6 and per-monitor DPI awareness from the start.
     enable_language(RC)
-    file(TO_CMAKE_PATH "${MKW_RUNTIME_SOURCE_DIR}/assets/icon/nsmbw.ico" MKW_APP_ICON)
+    file(TO_CMAKE_PATH "${MKW_RUNTIME_SOURCE_DIR}/assets/icon/cubello.ico" MKW_APP_ICON)
     file(TO_CMAKE_PATH "${MKW_RUNTIME_SOURCE_DIR}/assets/windows/NSMBW.manifest" MKW_APP_MANIFEST)
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/app_icon.rc"
         "1 ICON \"${MKW_APP_ICON}\"\n1 24 \"${MKW_APP_MANIFEST}\"\n")

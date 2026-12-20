@@ -1525,8 +1525,8 @@ extern "C" void VIGetNextField_HLE_801babac(CpuContext* ctx)
     ViSetR3(ctx, fieldOdd ? 1 : 0);
     VI_HLE_PollRetrace(ctx);
 }
-#if 0  // Cubello does not link VIGetNextField
-PPC_NATIVE_OVERRIDE_VOID(801BDEE0, VIGetNextField_HLE_801babac, (CpuContext* ctx), (ctx));
+#if 1
+PPC_NATIVE_OVERRIDE_VOID(800E6DBC, VIGetNextField_HLE_801babac, (CpuContext* ctx), (ctx));
 #endif
 
 extern "C" void VIGetCurrentLine_HLE_801bac48(CpuContext* ctx)

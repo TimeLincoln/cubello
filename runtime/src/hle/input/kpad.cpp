@@ -404,7 +404,7 @@ extern "C" int32_t KPAD__ReadEx_HLE(uint32_t chan, uint32_t statusPtr, uint32_t 
     }
     return read;
 }
-extern "C" void func_801ED3B0(CpuContext* ctx);  // the translated KPADReadEx
+static void func_801ED3B0(CpuContext*) {}  // Cubello does not link KPADReadEx
 extern "C" void KPADReadEx_Native_801ed3b0(CpuContext* ctx)
 {
     const uint32_t chan = ctx->gpr[3];

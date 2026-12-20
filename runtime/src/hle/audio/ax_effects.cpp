@@ -10,7 +10,7 @@
 #include <cstring>
 
 
-extern "C" void func_801A6D30(CpuContext* ctx);
+static void func_801A6D30(CpuContext*) {}  // AXFXReverbStdExpCallback: Cubello uses only the Hi reverb
 
 #if defined(__clang__)
 // PowerPC uses discrete fmuls/fadds; a fused multiply-add would change sample rounding.

@@ -811,6 +811,10 @@ void ShowRuntimeFatalPopup(std::string_view category, std::string_view details) 
     if (g_fatalPopupShown.exchange(true, std::memory_order_acq_rel)) {
         return;
     }
+    if (std::getenv("CUBELLO_NO_DIALOG") != nullptr) {  // automated runs
+        std::fprintf(stderr, "FATAL: %.*s: %.*s\n", int(category.size()), category.data(), int(details.size()), details.data());
+        std::_Exit(70);
+    }
 
     try {
         std::string message;
@@ -827,16 +831,16 @@ void ShowRuntimeFatalPopup(std::string_view category, std::string_view details) 
                 message.append("\n\n[Additional details were written to the crash log.]");
             }
         }
-        message.append("\n\nSee the WiiCompiled Logs folder for the full diagnostic.");
+        message.append("\n\nSee the Cubello Logs folder for the full diagnostic.");
 #if defined(_WIN32)
-        ::MessageBoxA(nullptr, message.c_str(), "WiiCompiled - Fatal Error",
+        ::MessageBoxA(nullptr, message.c_str(), "Cubello - Fatal Error",
                       MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TASKMODAL);
 #else
         // The console keeps the diagnostic; a Linux desktop also gets a dialog (SDL's, through X11,
         // or zenity / kdialog on Wayland), since a game started from a file manager has no console.
         RT_LOGF(RT_TAG_RUNTIME, "fatal dialog: %s\n", message.c_str());
 #if defined(__linux__) && !defined(__ANDROID__)
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "NSMBW - Fatal Error", message.c_str(), nullptr);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Cubello - Fatal Error", message.c_str(), nullptr);
 #endif
 #endif
     } catch (...) {

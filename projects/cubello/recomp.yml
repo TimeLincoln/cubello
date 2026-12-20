@@ -1,0 +1,40 @@
+schema_version: 1
+workspace_root: ../..
+
+# Art Style: CUBELLO (WiiWare, USA, WPRE).
+project:
+  id: cubello-wpre
+  display_name: "Art Style: CUBELLO (USA)"
+  game_id: WPRE01
+  region: E
+  base_manifest_format: cubello-recomp-base-manifest
+  base_manifest_stem: cubello_base
+
+memory:
+  base: 0x80000000
+  size: 0x01800000
+  sda_base: 0x802FBD60
+  sda2_base: 0x803005E0
+
+inputs:
+  dol:
+    path: ../game/main.dol
+
+translation:
+  entry_points:
+    - 0x8000403C
+  function_map:
+    path: projects/cubello/MAP.txt
+  allow_unsupported_instructions: false
+
+runtime:
+  native_registration_root: runtime/src
+  native_abi_directories:
+    - runtime/src/hle/gx
+
+output:
+  root: generated
+  functions: functions
+  runtime_config: RuntimeConfig.h
+  data_initializer: data_sections_init.cpp
+  base_manifest: ../build/base/cubello_base_manifest.json

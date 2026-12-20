@@ -10,6 +10,8 @@
 #include "netplay_start.h"
 #include "netplay_ui.h"
 
+#include "hle/audio/axfx_reverb_native.h"
+
 #include <SDL3/SDL_events.h>
 
 namespace NetplayUi {
@@ -62,6 +64,12 @@ void DrawText(ImDrawList*, const View&, const Font&, const std::u16string&, floa
 std::u16string Utf16(const std::string&) { return {}; }
 bool ReadGameFile(const std::string&, std::vector<uint8_t>&) { return false; }
 bool ArchiveFile(const std::vector<uint8_t>&, const std::string&, std::vector<uint8_t>&) { return false; }
+bool FontPixels::Cell(char16_t, uint32_t&, uint32_t&, uint32_t&, Width*) const { return false; }
 bool DecodeTpl(const std::vector<uint8_t>&, Pixels&) { return false; }
 bool DecodeFont(const std::vector<uint8_t>&, FontPixels&) { return false; }
 } // namespace GameLayout
+
+// The base project's native version of nw4r's FxReverbHi; Cubello's reverb runs translated.
+namespace AxfxReverbNative {
+void Install() {}
+} // namespace AxfxReverbNative

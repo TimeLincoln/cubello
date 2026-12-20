@@ -131,6 +131,20 @@ extern "C" int32_t WPADInit_HLE()
     InvokeIndirectCpu(kScGetWpadSpeakerVolume, call.get());
     const auto volume = static_cast<uint8_t>(call.get()->gpr[3]);
     Memory::Write8(kWpadSpeakerVolume, volume);
+    // The rest of WPADiInitSub's data: the per-remote control blocks, which the calls that stay
+    // translated (connect callbacks, disconnect, motor) go through.
+    constexpr uint32_t kControlBlocks = 0x802BC830u, kControlBlockStorage = 0x802BD860u, kControlBlockSize = 0x9A0u;
+    for (uint32_t chan = 0; chan < 4; ++chan) {
+        const uint32_t block = kControlBlockStorage + chan * kControlBlockSize;
+        Memory::Write32(kControlBlocks + chan * 4, block);
+        Memory::Write32(block + 0x8A4, 0);
+        call.get()->gpr[3] = chan;
+        InvokeIndirectCpu(0x80138B00u, call.get());  // __ClearControlBlock
+    }
+    Memory::Write8(0x802F837Au, 5);
+    Memory::Write8(0x802F8379u, 3);   // pointer sensitivity
+    Memory::Write8(0x802F8378u, 0);   // sensor bar below the screen
+    Memory::Write32(0x802F8374u, 1);  // rumble on
     RT_LOGF(RT_TAG_AUDIO, "remote speaker volume %u\n", volume);
     return InitializeWpadLibrary();
 }
@@ -384,7 +398,7 @@ extern "C" int32_t WPADStopSimpleSync_HLE()
     }
     return 1;
 }
-extern "C" void func_801DFAD0(CpuContext* ctx);  // the translated WPADStopSimpleSync
+static void func_801DFAD0(CpuContext*) {}  // Cubello does not link WPADStopSimpleSync
 extern "C" void WPADStopSimpleSync_Native_801dfad0(CpuContext* ctx)
 {
     if (BtPassthrough::Active()) {

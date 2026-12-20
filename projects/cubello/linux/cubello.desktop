@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Cubello
+Comment=Native port of Art Style: CUBELLO
+Exec=cubello
+Icon=cubello
+Categories=Game;LogicGame;
+Terminal=false

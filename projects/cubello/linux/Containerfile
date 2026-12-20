@@ -12,3 +12,5 @@ RUN chmod 644 /llvm.asc \
  && echo "deb [signed-by=/llvm.asc] https://apt.llvm.org/jammy/ llvm-toolchain-jammy-23 main" > /etc/apt/sources.list.d/llvm.list \
  && apt-get update && apt-get install -y --no-install-recommends clang-23 lld-23 llvm-23
 RUN pip3 install --no-cache-dir "cmake>=4,<5" ninja
+ADD https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage /appimagetool
+RUN chmod 755 /appimagetool

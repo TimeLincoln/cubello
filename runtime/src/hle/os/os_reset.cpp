@@ -151,8 +151,11 @@ PPC_NATIVE_OVERRIDE_VOID(800D542C, OS__ShutdownSystem_Cubello, (), ());
 // The HOME menu's "Reset" starts the program again in place.
 extern "C" void OS__Restart_Cubello(uint32_t) {
 #if defined(__linux__) && !defined(__ANDROID__)
+    // From an AppImage, start the image again: the mounted program goes away with this process.
     static char program[4096];
-    if (::readlink("/proc/self/exe", program, sizeof(program) - 1) > 0) {
+    const char* image = std::getenv("APPIMAGE");
+    if (image != nullptr && *image != '\0') std::snprintf(program, sizeof(program), "%s", image);
+    if (program[0] != '\0' || ::readlink("/proc/self/exe", program, sizeof(program) - 1) > 0) {
         settings_overlay::ReleaseControllers();
         WindowPlacementPersistence::Flush(true);
         ReleaseProcessTranscript();  // gives stdout and stderr back

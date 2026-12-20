@@ -1,13 +1,16 @@
 // Finds the player's unpacked copy of Cubello: a folder holding the WAD's contents as
-// 00000002.app ... 00000009.app. Looked for as "game" beside the program, then in Config.toml
-// ([paths] dvd_root).
+// 00000002.app ... 00000009.app. Looked for as "game" beside the program (beside the .AppImage file
+// when it runs from one), in the settings folder, then in Config.toml ([paths] dvd_root).
 #include "game_folder.h"
 
 #include "cubello/content.h"
 #include "runtime_config.h"
 #include "runtime_log.h"
 
+#include <SDL3/SDL_messagebox.h>
+
 #include <cstdio>
+#include <cstdlib>
 
 namespace fs = std::filesystem;
 
@@ -33,12 +36,25 @@ std::optional<SupportModule::Offer> SupportModule::For(std::string_view, int) { 
 
 bool EnsureConfigured() {
     fs::path found;
-    if (const auto dir = RuntimeConfigFile::ExecutableDirectory()) found = Find(*dir / "game");
+    const fs::path settings = RuntimeConfigFile::ApplicationDataDirectory();
+    fs::path beside;
+    if (const char* image = std::getenv("APPIMAGE"); image != nullptr && *image != '\0') {
+        beside = fs::path(image).parent_path();
+    } else if (const auto dir = RuntimeConfigFile::ExecutableDirectory()) {
+        beside = *dir;
+    }
+    if (!beside.empty()) found = Find(beside / "game");
+    if (found.empty()) found = Find(settings / "game");
     if (found.empty()) found = Find(RuntimeConfigFile::ResolvedDvdRoot());
     if (found.empty()) {
-        std::fprintf(stderr, "Cubello's data was not found. Put the WAD's unpacked contents (00000002.app to "
-                             "00000009.app) in a folder named \"game\" beside the program, or set [paths] dvd_root "
-                             "in Config.toml.\n");
+        const std::string text =
+            "Cubello's data was not found.\n\nUnpack your own copy of the WiiWare title and put its files "
+            "(00000002.app to 00000009.app) in one of these folders:\n\n" +
+            RuntimeConfigFile::PathToUtf8(beside / "game") + "\n" + RuntimeConfigFile::PathToUtf8(settings / "game");
+        std::fprintf(stderr, "%s\n", text.c_str());
+        if (std::getenv("CUBELLO_NO_DIALOG") == nullptr) {
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Cubello", text.c_str(), nullptr);
+        }
         return false;
     }
     RT_LOGF(RT_TAG_RUNTIME, "game folder: %s\n", RuntimeConfigFile::PathToUtf8(found).c_str());

@@ -105,6 +105,7 @@ bool take_vsync_change() noexcept;
 void request_msaa(uint32_t samples) noexcept;
 bool take_msaa_change() noexcept;
 bool vsync_change_pending() noexcept;
+bool msaa_change_pending() noexcept;
 void resize_swapchain(uint32_t width, uint32_t height, uint32_t native_width, uint32_t native_height,
                       bool force = false);
 TextureWithSampler create_render_texture(uint32_t width, uint32_t height, bool multisampled);

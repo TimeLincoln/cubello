@@ -6,6 +6,8 @@
 
 #include <stdarg.h>
 #ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #define EXE ".exe"
 #define TARGET "x86_64-w64-windows-gnu"
 #else
@@ -264,6 +266,9 @@ typedef struct {
     SDL_Process *process;
     SDL_IOStream *log;
     char log_file[PATH_SIZE];
+#ifdef _WIN32
+    HANDLE handle; // SDL does not tell how a program without a console window ended
+#endif
 } Job;
 
 static bool job_start(Job *j, int number, const char *folder, const char **args)
@@ -288,7 +293,13 @@ static bool job_start(Job *j, int number, const char *folder, const char **args)
     SDL_SetNumberProperty(p, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_REDIRECT);
     SDL_SetPointerProperty(p, SDL_PROP_PROCESS_CREATE_STDOUT_POINTER, j->log);
     SDL_SetBooleanProperty(p, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
+#ifdef _WIN32
+    SDL_SetBooleanProperty(p, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true); // no console window
+#endif
     j->process = SDL_CreateProcessWithProperties(p);
+#ifdef _WIN32
+    j->handle = j->process ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)SDL_GetNumberProperty(SDL_GetProcessProperties(j->process), SDL_PROP_PROCESS_PID_NUMBER, 0)) : NULL;
+#endif
     SDL_DestroyProperties(p);
     SDL_DestroyEnvironment(env);
     if (!j->process) {
@@ -302,6 +313,12 @@ static bool job_ended(Job *j, bool *good) // good is left alone if it went well
     int code = 0;
     if (!SDL_WaitProcess(j->process, false, &code))
         return false;
+#ifdef _WIN32
+    DWORD ended = 1;
+    GetExitCodeProcess(j->handle, &ended);
+    CloseHandle(j->handle);
+    code = (int)ended;
+#endif
     SDL_DestroyProcess(j->process);
     j->process = NULL;
     SDL_CloseIO(j->log);
@@ -310,6 +327,8 @@ static bool job_ended(Job *j, bool *good) // good is left alone if it went well
     else if (*good) { // what it said is kept
         char p[PATH_SIZE];
         *good = false;
+        if (SDL_GetAtomicInt(&stop))
+            return true;
         SDL_snprintf(p, sizeof p, "%s/make-error.txt", home);
         SDL_CopyFile(j->log_file, p);
         fail("A step failed (%d). See make-error.txt in the game's folder.", code);

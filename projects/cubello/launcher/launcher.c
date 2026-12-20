@@ -219,8 +219,14 @@ int main(int argc, char **argv)
     SDL_Window *window;
     SDL_Renderer *r;
     SDL_SetAppMetadata("Cubello", id, "cubello");
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD) || !SDL_CreateWindowAndRenderer("Cubello", 1280, 960, SDL_WINDOW_RESIZABLE, &window, &r))
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD) || !SDL_CreateWindowAndRenderer("Cubello", W, H, SDL_WINDOW_RESIZABLE, &window, &r))
         return SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Cubello", SDL_GetError(), NULL), 1;
+    SDL_Rect screen;
+    if (SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(window), &screen)) {
+        int h = SDL_clamp(SDL_min(screen.h * 85 / 100, screen.w * 85 / 100 * H / W), H, 2 * H);
+        SDL_SetWindowSize(window, h * W / H, h);
+        SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+    }
     SDL_SetRenderLogicalPresentation(r, W, H, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     SDL_Texture *t = SDL_CreateTexture(r, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, W, H);
     int percent = 0, portable = set_portable(-1);
@@ -280,7 +286,7 @@ int main(int argc, char **argv)
         } else {
             static const SDL_DialogFileFilter kinds[] = {{"Wii WAD files", "wad"}, {"All files", "*"}};
             if (pick)
-                SDL_ShowOpenFileDialog(on_pick, NULL, window, kinds, 2, beside, false);
+                SDL_ShowOpenFileDialog(on_pick, NULL, window, kinds, 2, path(beside, ""), false);
             if (SDL_SetAtomicInt(&has_picked, 0)) {
                 if (wad_check(picked, why, sizeof why))
                     at = READY, SDL_strlcpy(wad, picked, sizeof wad);

@@ -14,16 +14,12 @@ cmake --build "$build" --target WiiCompiled --parallel "$jobs" > "$log" 2>&1 || 
 echo "built: $(objdump -T "$build/cubello" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1)"
 echo "needs: $(objdump -p "$build/cubello" | awk '/NEEDED/{print $2}' | tr '\n' ' ')"
 
+# The package holds the launcher and its kit (launcher/make_kit.py): nothing made from the game.
 app=$build/AppDir
-rm -rf "$app"; mkdir -p "$app/usr/bin" "$app/usr/share/licenses/cubello"
-cp "$build/cubello" "$build/dsp_coef.bin" "$app/usr/bin/"
-cp -r "$build/wii_bootstrap" "$app/usr/bin/"
-mkdir -p "$app/usr/lib"
-cp -L "$(find "$build" -name 'libpng16.so.16' | head -1)" /lib/x86_64-linux-gnu/libz.so.1 "$app/usr/lib/"
-llvm-strip-23 "$app/usr/bin/cubello"
-cp LICENSE NOTICE.md THIRD-PARTY-NOTICES.md "$app/usr/share/licenses/cubello/"
+rm -rf "$app"
+python3 projects/cubello/launcher/make_kit.py linux "$build" "$app" --version "$version" --llvm "$5" --translator "$6" --dtk "$7"
 cp projects/cubello/linux/cubello.desktop projects/cubello/linux/cubello.svg "$app/"
-ln -s usr/bin/cubello "$app/AppRun"
+ln -s launcher "$app/AppRun"
 export ARCH=x86_64 VERSION="$version"
 /appimagetool --appimage-extract-and-run --no-appstream "$app" "$out/Cubello-$version-x86_64.AppImage" > "$build/package.log" 2>&1 || { tail -20 "$build/package.log"; exit 1; }
 ls -l "$out/Cubello-$version-x86_64.AppImage"

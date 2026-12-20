@@ -3,6 +3,7 @@
 #include "gx_cp_decode.h"
 #include "isa/big_endian.h"
 
+#include <memory>
 #include <dolphin/gx/GXAurora.h>
 
 #include <cstdlib>
@@ -616,8 +617,10 @@ static uint64_t DlScanCacheKey(uint32_t listAddr, uint32_t nbytes, uint64_t layo
 }
 
 static DlScanCacheState& DlScanCache() {
-    static thread_local DlScanCacheState s_cache;
-    return s_cache;
+    // Behind a pointer: AVX code wants these aligned to 32 bytes or more, which a Windows loader (Wine's, older
+    // Windows') does not give a thread's own data.
+    static thread_local const std::unique_ptr<DlScanCacheState> s_cache = std::make_unique<DlScanCacheState>();
+    return *s_cache;
 }
 
 static DlScanCacheState::FrontSlot& DlScanCacheFrontSlot(DlScanCacheState& cache, uint64_t key) {
@@ -1052,8 +1055,8 @@ struct DlIndexScanVisitor {
     static constexpr bool kHandlesDraw = true;
 
     static std::array<ScanLayoutCacheEntry, 8>& LayoutCache() {
-        static thread_local std::array<ScanLayoutCacheEntry, 8> cache;
-        return cache;
+        static thread_local const auto cache = std::make_unique<std::array<ScanLayoutCacheEntry, 8>>(); // as DlScanCache
+        return *cache;
     }
     static uint32_t NextLayoutGeneration() {
         static thread_local uint32_t counter = 0;

@@ -1306,6 +1306,8 @@ bool take_vsync_change() noexcept {
 
 void request_msaa(uint32_t samples) noexcept { g_msaaRequest.store(samples >= 4 ? 4 : 1, std::memory_order_release); }
 
+bool msaa_change_pending() noexcept { return g_msaaRequest.load(std::memory_order_acquire) != 0; }
+
 bool take_msaa_change() noexcept {
   const uint32_t samples = g_msaaRequest.exchange(0, std::memory_order_acq_rel);
   if (samples == 0 || samples == g_graphicsConfig.msaaSamples || !g_surface || !g_device) {

@@ -632,14 +632,14 @@ constexpr std::array PreferredBackendOrder{
 #ifdef ENABLE_BACKEND_WEBGPU
     BACKEND_WEBGPU,
 #endif
+#ifdef DAWN_ENABLE_BACKEND_VULKAN
+    BACKEND_VULKAN,
+#endif
 #ifdef DAWN_ENABLE_BACKEND_D3D12
     BACKEND_D3D12,
 #endif
 #ifdef DAWN_ENABLE_BACKEND_METAL
     BACKEND_METAL,
-#endif
-#ifdef DAWN_ENABLE_BACKEND_VULKAN
-    BACKEND_VULKAN,
 #endif
 // The compatibility-mode backends, for GPUs with nothing newer: D3D11 (feature level 11_0), then
 // OpenGL 4.4+ / OpenGL ES 3.1+.
@@ -1492,7 +1492,7 @@ bool begin_frame_impl(bool pumpEvents, ImGuiFramePolicy imguiPolicy, bool* imgui
   const bool surfaceReconfigurePending =
       g_surfaceReconfigurePending.load(std::memory_order_acquire);
   const bool surfaceMutationRequired =
-      surfaceReconfigurePending || webgpu::vsync_change_pending() || !window::is_presentable() || !g_surface ||
+      surfaceReconfigurePending || webgpu::vsync_change_pending() || webgpu::msaa_change_pending() || !window::is_presentable() || !g_surface ||
       window::native_resize_pending() ||
       !window::native_window_size_matches(
           webgpu::g_graphicsConfig.surfaceConfiguration.width,

@@ -58,6 +58,7 @@ for a in link[1:]:
         n = f.name if a[0] != "/" else pathlib.Path(a).name
         while n in used: n = "_" + n
         names[a] = n; used.add(n); put(f, KIT / "native" / n)
+    if f.name.endswith(".dll.a") and not (f.parent.name.startswith("dawn")): sys.exit(f"{f}: this DLL is not in the package")
     line.append(names[a])
 (KIT / "link.txt").write_text("\n".join(line) + "\n")
 deps = run(["ninja", "-C", BUILD, "-t", "deps"])

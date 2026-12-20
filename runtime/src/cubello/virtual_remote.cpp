@@ -6,7 +6,7 @@
 //   D-pad     arrow keys or WASD; D-pad
 //   + / -     Enter / Backspace; Start / Back
 //   1 / 2     the 1 and 2 keys; west / north button
-//   HOME      H; Guide
+//   HOME      Escape, H; Guide
 //   recentre  middle mouse button is A+B; right stick click recentres the gyro
 //
 // Whatever moved last drives the pointer. The gyro is integrated from angular velocity, so it works
@@ -64,9 +64,10 @@ uint32_t ReadMouseAndKeys() {
         float mx = 0.0f, my = 0.0f;
         const SDL_MouseButtonFlags buttons = SDL_GetMouseState(&mx, &my);
         if (mx != g_mouseX || my != g_mouseY) {
+            const bool moved = g_mouseX >= 0.0f;  // where it rests at the start does not count
             g_mouseX = mx;
             g_mouseY = my;
-            MouseToPicture(window, mx, my);
+            if (moved) MouseToPicture(window, mx, my);
         }
         if (buttons & SDL_BUTTON_LMASK) hold |= kA;
         if (buttons & SDL_BUTTON_RMASK) hold |= kB;
@@ -86,7 +87,7 @@ uint32_t ReadMouseAndKeys() {
         if (down(SDL_SCANCODE_BACKSPACE)) hold |= kMinus;
         if (down(SDL_SCANCODE_1)) hold |= kOne;
         if (down(SDL_SCANCODE_2)) hold |= kTwo;
-        if (down(SDL_SCANCODE_H)) hold |= kHome;
+        if (down(SDL_SCANCODE_H) || down(SDL_SCANCODE_ESCAPE)) hold |= kHome;
     }
     return hold;
 }
@@ -160,6 +161,38 @@ bool Scripted(uint32_t& hold) {
     }
     return true;
 }
+
+// CUBELLO_TEST_PAD=1: a made-up gamepad with a gyro for tests. From 8 s on it turns right and up for
+// half a second, then taps the south button.
+void TestPad() {
+    static SDL_Joystick* stick = nullptr;
+    static uint64_t start = 0;
+    if (std::getenv("CUBELLO_TEST_PAD") == nullptr) return;
+    if (start == 0) {
+        start = SDL_GetTicks();
+        static const SDL_VirtualJoystickSensorDesc gyro{SDL_SENSOR_GYRO, 250.0f};
+        SDL_VirtualJoystickDesc desc;
+        SDL_INIT_INTERFACE(&desc);
+        desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+        desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+        desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+        desc.name = "Cubello test pad";
+        desc.nsensors = 1;
+        desc.sensors = &gyro;
+        stick = SDL_OpenJoystick(SDL_AttachVirtualJoystick(&desc));
+    }
+    if (stick == nullptr) return;
+    const uint64_t now = SDL_GetTicks() - start;
+    const bool turning = now > 8000 && now < 8500;
+    const float rate[3] = {turning ? 0.2f : 0.0f, turning ? -0.4f : 0.0f, 0.0f};
+    SDL_SendJoystickVirtualSensorData(stick, SDL_SENSOR_GYRO, SDL_GetTicksNS(), rate, 3);
+    SDL_SetJoystickVirtualButton(stick, SDL_GAMEPAD_BUTTON_SOUTH, (now > 3000 && now < 3200) || (now > 10000 && now < 10200));
+    static uint64_t logged = 0;
+    if (now / 1000 != logged) {
+        logged = now / 1000;
+        RT_LOGF(RT_TAG_RUNTIME, "test pad: %llu s pointer %.2f %.2f\n", static_cast<unsigned long long>(logged), g_x, g_y);
+    }
+}
 } // namespace
 
 bool Present(uint32_t chan) { return chan == 0; }
@@ -178,6 +211,7 @@ bool Sample(uint32_t chan, WiiRemoteInput::KpadSample& sample) {
     const float dt = g_lastNs == 0 ? 0.0f : std::min((now - g_lastNs) * 1e-9f, 0.1f);
     g_lastNs = now;
 
+    TestPad();
     uint32_t hold = ReadMouseAndKeys();
     int count = 0;
     if (SDL_JoystickID* ids = SDL_GetGamepads(&count)) {

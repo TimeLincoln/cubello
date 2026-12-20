@@ -1,3 +1,9 @@
+#if defined(__linux__)
+#include <fcntl.h>
+#include <signal.h>
+#include <unistd.h>
+#endif
+#include "aurora_events.h"
 #include "memory.h"
 #include "hle/audio/ax_dsp.h"
 #include "hle_stubs.h"
@@ -118,6 +124,8 @@ extern "C" void OS__Panic_801A2660_Cpu(CpuContext* ctx)
 PPC_NATIVE_OVERRIDE_VOID(800CFEE0, OS__Panic_801A2660_Cpu, (CpuContext* ctx), (ctx));
 
 // 0x801B3CC0 -> OSResetSystem
+void ReleaseProcessTranscript();  // main.cpp
+
 extern "C" uint32_t OSResetSystem()
 {
     RT_LOGF(RT_TAG_OS, "OSResetSystem: simulating console reset\n");
@@ -133,6 +141,33 @@ extern "C" uint32_t OSResetSystem()
 
 PPC_NATIVE_OVERRIDE(800D5984, OSResetSystem, uint32_t, (), ());
 
+// The HOME menu's "Wii Menu" and the power button leave the game the way closing the window does:
+// this is a guest fiber, where a normal exit would tear the runtime down under itself.
+extern "C" void OS__ReturnToMenu_Cubello() { ExitForAuroraWindowClose(); }
+PPC_NATIVE_OVERRIDE_VOID(800D571C, OS__ReturnToMenu_Cubello, (), ());
+extern "C" void OS__ShutdownSystem_Cubello() { ExitForAuroraWindowClose(); }
+PPC_NATIVE_OVERRIDE_VOID(800D542C, OS__ShutdownSystem_Cubello, (), ());
+
+// The HOME menu's "Reset" starts the program again in place.
+extern "C" void OS__Restart_Cubello(uint32_t) {
+#if defined(__linux__) && !defined(__ANDROID__)
+    static char program[4096];
+    if (::readlink("/proc/self/exe", program, sizeof(program) - 1) > 0) {
+        settings_overlay::ReleaseControllers();
+        WindowPlacementPersistence::Flush(true);
+        ReleaseProcessTranscript();  // gives stdout and stderr back
+        for (int fd = 3; fd < 1024; ++fd) ::fcntl(fd, F_SETFD, FD_CLOEXEC);
+        sigset_t none;
+        sigemptyset(&none);
+        ::pthread_sigmask(SIG_SETMASK, &none, nullptr);
+        char* argv[] = {program, nullptr};
+        ::execv(program, argv);
+    }
+#endif
+    ExitForAuroraWindowClose();
+}
+PPC_NATIVE_OVERRIDE_VOID(800D5548, OS__Restart_Cubello, (uint32_t code), (code));
+
 // 0x801B89E0 -> exit(int status)
 extern "C" uint32_t Exit_801AE58C(int status)
 {
@@ -140,7 +175,7 @@ extern "C" uint32_t Exit_801AE58C(int status)
     std::fflush(stderr);
     if (status != 0) {
         const std::string details =
-            "Mario Kart Wii called exit(" + std::to_string(status) + ").";
+            "Cubello called exit(" + std::to_string(status) + ").";
         RuntimeCrash::WriteCrashArtifacts("exit", details);
         ShowRuntimeFatalPopup("the game exited with an error status", details);
         MarkFatalErrorReported();

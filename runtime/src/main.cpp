@@ -1344,6 +1344,10 @@ void WriteFatalLog(std::string_view reason) {
     WriteFatalLogImpl(reason);
 }
 
+void ReleaseProcessTranscript() {
+    ShutdownProcessTranscript();
+}
+
 void SetRuntimeExitCode(int code) {
     SetRuntimeExitCodeImpl(code);
 }
@@ -1552,11 +1556,11 @@ int RuntimeMain(int argc, char** argv) {
             RuntimeConfigFile::ForceAspect169Enabled()      ? DisplaySettings::kAspect16x9
             : !RuntimeConfigFile::WidescreenEnabled(true) ? DisplaySettings::kAspect4x3
                                                           : DisplaySettings::kAspectFill);
-        displaySettings.renderScale = RuntimeConfigFile::ResolutionMultiplier(1.0f);
+        displaySettings.renderScale = RuntimeConfigFile::ResolutionMultiplier(3.0f);
         DisplaySettings::Initialize(displaySettings);
         const bool configWidescreen = DisplaySettings::GameWidescreen();
-        auroraConfig.windowWidth = configWidescreen ? 854 : 640;
-        auroraConfig.windowHeight = 480;
+        auroraConfig.windowWidth = configWidescreen ? 1280 : 960;
+        auroraConfig.windowHeight = 720;
         auroraConfig.windowWidth = RuntimeConfigFile::WindowWidth(auroraConfig.windowWidth);
         auroraConfig.windowHeight = RuntimeConfigFile::WindowHeight(auroraConfig.windowHeight);
         auroraConfig.hasWindowPosition = RuntimeConfigFile::WindowPosition(

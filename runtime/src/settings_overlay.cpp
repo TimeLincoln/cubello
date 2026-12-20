@@ -171,7 +171,7 @@ struct ResolutionItem {
 
 using Clock = std::chrono::steady_clock;
 
-constexpr auto kCursorAutoHideDelay = std::chrono::seconds(5);
+constexpr auto kCursorAutoHideDelay = std::chrono::seconds(0);  // the game draws its own pointer
 Clock::time_point g_lastMouseActivity{Clock::now()};
 bool g_cursorHidden = false;
 

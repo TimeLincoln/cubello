@@ -1,0 +1,14 @@
+# Build environment for the Linux AppImage: an old glibc (2.35), so the result also runs on SteamOS.
+FROM docker.io/library/ubuntu:22.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl gnupg git make \
+      pkg-config python3-pip file squashfs-tools \
+      libstdc++-12-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libjack-dev libsndio-dev \
+      libx11-dev libx11-xcb-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+      libxkbcommon-dev libdrm-dev libgbm-dev libgl1-mesa-dev libgles2-mesa-dev libegl1-mesa-dev \
+      libdbus-1-dev libibus-1.0-dev libudev-dev libwayland-dev libdecor-0-dev liburing-dev
+ADD https://apt.llvm.org/llvm-snapshot.gpg.key /llvm.asc
+RUN chmod 644 /llvm.asc \
+ && echo "deb [signed-by=/llvm.asc] https://apt.llvm.org/jammy/ llvm-toolchain-jammy-23 main" > /etc/apt/sources.list.d/llvm.list \
+ && apt-get update && apt-get install -y --no-install-recommends clang-23 lld-23 llvm-23
+RUN pip3 install --no-cache-dir "cmake>=4,<5" ninja

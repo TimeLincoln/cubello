@@ -447,13 +447,13 @@ inline void EnsureConfigFile() {
     if (!output) {
         return;
     }
-    output << "# WiiCompiled user configuration\n"
-              "# paths.dvd_root is your New Super Mario Bros. Wii (SMNE01 rev 1), extracted with\n"
-              "# Dolphin's Extract Entire Disc. The game asks for it at first start.\n\n"
+    output << "# Cubello settings\n"
+              "# paths.dvd_root is the folder with your unpacked WiiWare contents (00000002.app ...).\n"
+              "# Left out, the \"game\" folder next to the program is used.\n\n"
               "[video]\n"
               "widescreen = true\n"
               "force_16_9 = false\n"
-              "resolution_multiplier = 1.0\n"
+              "resolution_multiplier = 3.0\n"
               "frame_interpolation_fps = 0\n"
               "display_mode = \"windowed\"\n"
               "graphics_api = \"auto\"\n"
@@ -483,16 +483,12 @@ inline void EnsureConfigFile() {
               "[network]\n"
               "enabled = true\n\n"
               "[discord]\n"
-              "# Rich Presence talks only to a locally-running Discord client.\n"
-              "# Retro Rewind supplies its official app ID automatically. Set this\n"
-              "# to WiiCompiled's Discord application ID for basic base-game presence.\n"
-              "enabled = true\n"
+              "enabled = false\n"
               "# client_id = \"123456789012345678\"\n\n"
               "[paths]\n"
-              "# dvd_root = \"D:\\\\Games\\\\NSMBW\"\n"
+              "# dvd_root = \"/path/to/contents\"\n"
               "# nand_root = \"D:\\\\WiiNand\"\n"
-              "# retro_rewind_root = \"D:\\\\RetroRewind\\\\RetroRewind6\"\n"
-              "# overlay_roots = [\"D:\\\\RetroRewind\"]\n";
+;
 }
 
 template <typename T>

@@ -44,15 +44,20 @@ namespace {
 // Viewport and scissor go to aurora in guest EFB coordinates, mapped to the active render target
 // exactly once inside gx::map_logical_viewport/map_logical_scissor. A prior VI origin/scale
 // transform double-transformed menu viewports and broke 640x480 overscan, so it was removed.
+// GXSetZScaleOffset shifts the depth range of every viewport, the current one included. The SDK folds
+// it into the viewport registers; here it goes into the viewport's near and far values.
+static float g_zScale = 1.0f, g_zOffset = 0.0f;
+static float DepthRange(float z) { return z * g_zScale + g_zOffset; }
+
 extern "C" void GX__SetViewportJitter_80173378(float l, float t, float w, float h, float nz, float fz, uint32_t f) {
     g_viewportState[0]=l; g_viewportState[1]=t; g_viewportState[2]=w; g_viewportState[3]=h; g_viewportState[4]=nz; g_viewportState[5]=fz;
-    GXSetViewportJitter(l, t, w, h, nz, fz, f);
+    GXSetViewportJitter(l, t, w, h, DepthRange(nz), DepthRange(fz), f);
 }
 PPC_NATIVE_OVERRIDE_VOID(800F861C, GX__SetViewportJitter_80173378, (float l, float t, float w, float h, float nz, float fz, uint32_t f), (l, t, w, h, nz, fz, f));
 
 extern "C" void GX__SetViewport_801733b4(float l, float t, float w, float h, float nz, float fz) {
     g_viewportState[0]=l; g_viewportState[1]=t; g_viewportState[2]=w; g_viewportState[3]=h; g_viewportState[4]=nz; g_viewportState[5]=fz;
-    GXSetViewport(l, t, w, h, nz, fz);
+    GXSetViewport(l, t, w, h, DepthRange(nz), DepthRange(fz));
 }
 PPC_NATIVE_OVERRIDE_VOID(800f8658, GX__SetViewport_801733b4, (float l, float t, float w, float h, float nz, float fz), (l, t, w, h, nz, fz));
 
@@ -72,22 +77,13 @@ extern "C" void GX__GetViewportv_801733e0(uint32_t oa) {
 PPC_NATIVE_OVERRIDE_VOID(800f8684, GX__GetViewportv_801733e0, (uint32_t oa), (oa));
 
 extern "C" void GX__SetZScaleOffset_80173400(float s, float o) {
-    GXSetZScaleOffset(s, o);
-    try {
-        const uint32_t gd = Memory::Read32(kGXDataPtrAddr);
-        if (gd) {
-            constexpr float kZ24Scale = 16777215.0f;
-            Memory::WriteFloat32(gd + 0x55Cu, kZ24Scale * o);
-            Memory::WriteFloat32(gd + 0x560u, 1.0f + kZ24Scale * s);
-            Memory::Write32(gd + 0x5FCu, Memory::Read32(gd + 0x5FCu) | 0x10000000u);
-        }
-    } catch (...) {}
+    if (s == g_zScale && o == g_zOffset) return;
+    g_zScale = s;
+    g_zOffset = o;
+    const float* v = g_viewportState;
+    GXSetViewport(v[0], v[1], v[2], v[3], DepthRange(v[4]), DepthRange(v[5]));
 }
-#if 0  // NSMBW: GXSetZScaleOffset is not linked into NSMBW (was MKW-only)
-#if 0  // Cubello does not link ?
-PPC_NATIVE_OVERRIDE_VOID(80173400, GX__SetZScaleOffset_80173400, (float s, float o), (s, o));
-#endif
-#endif
+PPC_NATIVE_OVERRIDE_VOID(800F86A4, GX__SetZScaleOffset_80173400, (float s, float o), (s, o));
 
 extern "C" void GX__SetScissorBoxOffset_801734e0(int32_t xo, int32_t yo) {
     GXSetScissorBoxOffset(xo, yo);

@@ -565,6 +565,19 @@ static Mat4x4<float> effective_projection() noexcept {
   for (size_t i = 0; i < 4; ++i) {
     proj.m2.m[i] = flip ? -proj.m2.m[i] : (proj.m2.m[i] + proj.m3.m[i]);
   }
+  // A depth range that leaves 0..1 (GXSetZScaleOffset) is not valid for the host viewport, which gets
+  // the clamped range (see SetViewport in gfx/common.cpp). The rest of the mapping goes in here.
+  const float lo = UseReversedZ ? 1.0f - vp.zfar : vp.znear;
+  const float hi = UseReversedZ ? 1.0f - vp.znear : vp.zfar;
+  const float hostLo = std::clamp(lo, 0.0f, 1.0f);
+  const float hostHi = std::clamp(hi, 0.0f, 1.0f);
+  if (lo < hi && hostLo < hostHi && (lo != hostLo || hi != hostHi)) {
+    const float scale = (hi - lo) / (hostHi - hostLo);
+    const float offset = (lo - hostLo) / (hostHi - hostLo);
+    for (size_t i = 0; i < 4; ++i) {
+      proj.m2.m[i] = proj.m2.m[i] * scale + proj.m3.m[i] * offset;
+    }
+  }
   return proj;
 }
 } // namespace

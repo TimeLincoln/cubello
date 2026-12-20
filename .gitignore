@@ -28,6 +28,7 @@ Code.pul
 /build/
 /build-*/
 /native-build/
+/native-build-windows/
 /native-build-newer/
 /native-build-newer-v2/
 /native-build-macos/

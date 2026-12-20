@@ -305,6 +305,8 @@ RenderTargetSize clamp_frame_buffer_size(uint32_t width, uint32_t height) noexce
 // display's refresh (runtime/src/hle/vi.cpp), so presents land one per k vblanks and never queue up.
 std::atomic<bool> g_vsyncEnabled{false};
 std::atomic<int> g_vsyncRequest{-1};
+std::atomic<uint32_t> g_msaaRequest{0};
+bool g_renderTargetsStale = false;
 
 wgpu::PresentMode best_present_mode() {
   const auto supports = [](const wgpu::PresentMode candidate) {
@@ -1302,6 +1304,19 @@ bool take_vsync_change() noexcept {
   return true;
 }
 
+void request_msaa(uint32_t samples) noexcept { g_msaaRequest.store(samples >= 4 ? 4 : 1, std::memory_order_release); }
+
+bool take_msaa_change() noexcept {
+  const uint32_t samples = g_msaaRequest.exchange(0, std::memory_order_acq_rel);
+  if (samples == 0 || samples == g_graphicsConfig.msaaSamples || !g_surface || !g_device) {
+    return false;
+  }
+  Log.info("Multisampling {}x", samples);
+  g_graphicsConfig.msaaSamples = samples;
+  g_renderTargetsStale = true;
+  return true;
+}
+
 void resize_swapchain(uint32_t width, uint32_t height, uint32_t native_width, uint32_t native_height, bool force) {
   if (!g_surface || !g_device || width == 0 || height == 0 || native_height == 0 || native_width == 0) {
     return;
@@ -1330,7 +1345,7 @@ void resize_swapchain(uint32_t width, uint32_t height, uint32_t native_width, ui
         render_height);
   }
 
-  const bool sizeChanged = g_graphicsConfig.surfaceConfiguration.width != native_width ||
+  const bool sizeChanged = std::exchange(g_renderTargetsStale, false) || g_graphicsConfig.surfaceConfiguration.width != native_width ||
                            g_graphicsConfig.surfaceConfiguration.height != native_height ||
                            g_frameBuffer.size.width != render_width || g_frameBuffer.size.height != render_height;
   if (!force && !sizeChanged) {

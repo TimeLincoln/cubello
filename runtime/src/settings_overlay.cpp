@@ -53,7 +53,7 @@
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
-#include <Windows.h>
+#include <windows.h>
 #include <shellapi.h>
 #endif
 
@@ -96,7 +96,7 @@ bool g_topBarVisible = false;
 bool g_exitPromptOpen = false;
 bool g_rumbleEnabled = RuntimeConfigFile::RumbleEnabled(true);
 int g_controllerPort = 0;
-float g_resolutionScale = RuntimeConfigFile::ResolutionMultiplier(1.0f);
+float g_resolutionScale = RuntimeConfigFile::ResolutionMultiplier(3.0f);
 int g_audioVolumePercent = static_cast<int>(std::lround(RuntimeConfigFile::AudioVolume(1.0f) * 100.0f));
 int g_musicVolumePercent = static_cast<int>(std::lround(RuntimeConfigFile::MusicVolume(1.0f) * 100.0f));
 int g_soundEffectsVolumePercent =
@@ -126,6 +126,7 @@ bool g_disableCopyFilter = RuntimeConfigFile::DisableCopyFilter(true);
 bool g_frameGraph = RuntimeConfigFile::FrameGraph(false) || RuntimeConfigFile::ShowFps(false);
 bool g_touchControls = RuntimeConfigFile::TouchControls(true);
 int g_frameGraphSize = std::clamp(static_cast<int>(RuntimeConfigFile::FrameGraphSize(50)), 5, 200);
+int g_msaa = RuntimeConfigFile::Msaa(4);
 std::atomic<bool> g_vsync{RuntimeConfigFile::VSync(false)};
 std::atomic<bool> g_batterySaver{RuntimeConfigFile::BatterySaver(false)};
 #if defined(__APPLE__)
@@ -1245,101 +1246,97 @@ void DrawLanPlaySettings() {
     }
 }
 
-void DrawGraphicsSettings() {
-    g_displayMode = static_cast<int>(aurora_get_display_mode());
-    // NSMBW: the aspect (original 4:3, 16:9, fill) lives in the Aspect menu (DisplaySettings).
-    bool depthBlur = DepthBlur();
-    if (ImGui::Checkbox("Depth Blur", &depthBlur)) {
-        SetDepthBlur(depthBlur);
-    }
-    ImGui::TextDisabled("The depth blur and heat haze of desert, beach, water, lava and Bowser areas.");
-    ImGui::Separator();
-    static constexpr const char* kDisplayModes[] = {
-        "Windowed",
-        "Borderless fullscreen",
-        "Exclusive fullscreen",
-    };
-    if (ImGui::Combo("Display mode", &g_displayMode, kDisplayModes, static_cast<int>(std::size(kDisplayModes)))) {
-        const auto mode = static_cast<AuroraDisplayMode>(g_displayMode);
-        aurora_set_display_mode(mode);
-        const AuroraDisplayMode activeMode = aurora_get_display_mode();
-        if (activeMode == mode) {
-            RuntimeConfigFile::SetDisplayMode(std::string(kDisplayModeConfigNames[static_cast<size_t>(g_displayMode)]));
-        } else {
-            g_displayMode = static_cast<int>(activeMode);
+// The Video menu. What the picture is drawn at, then how the window shows it.
+void DrawVideoSettings() {
+    ImGui::PushItemWidth(240.0f);
+    const auto current = std::find_if(kResolutions.begin(), kResolutions.end(), [](const ResolutionItem& item) {
+        return std::fabs(item.scale - g_resolutionScale) < 0.001f;
+    });
+    if (ImGui::BeginCombo("Render resolution", current != kResolutions.end() ? current->label : "Custom")) {
+        for (const auto& item : kResolutions) {
+            const bool selected = std::fabs(item.scale - g_resolutionScale) < 0.001f;
+            if (ImGui::Selectable(item.label, selected)) SetResolutionScale(item.scale);
+            if (selected) ImGui::SetItemDefaultFocus();
         }
+        ImGui::EndCombo();
     }
-    if (g_displayMode == AURORA_DISPLAY_MODE_EXCLUSIVE) {
-        ImGui::TextDisabled(
-            "Requests the closest native-resolution display mode to the output frame "
-            "rate (60 Hz, or the frame interpolation target).");
+    uint32_t width = 0, height = 0;
+    AuroraGetPictureSize(&width, &height);
+    ImGui::TextDisabled("Drawing %ux%u", width, height);
+
+    int samples = g_msaa >= 4 ? 1 : 0;
+    if (ImGui::Combo("Anti-aliasing", &samples, "Off\0MSAA 4x\0")) {
+        g_msaa = samples != 0 ? 4 : 1;
+        aurora_set_msaa(static_cast<uint32_t>(g_msaa));
+        RuntimeConfigFile::SetMsaa(g_msaa);
     }
-    constexpr std::array<const char*, 6> kFrameInterpolationModes{
-        "Off", "60 FPS", "120 FPS", "180 FPS", "240 FPS", "300 FPS",
-    };
-    const uint32_t currentFps = g_frameInterpolationFps.load(std::memory_order_relaxed);
-    size_t currentMode = 0;
-    for (size_t mode = 0; mode < kFrameInterpolationTargetFps.size(); ++mode) {
-        if (kFrameInterpolationTargetFps[mode] == currentFps) currentMode = mode;
+    ImGui::Separator();
+
+    g_displayMode = static_cast<int>(aurora_get_display_mode());
+    if (ImGui::Combo("Display mode", &g_displayMode, "Windowed\0Borderless fullscreen\0Exclusive fullscreen\0")) {
+        aurora_set_display_mode(static_cast<AuroraDisplayMode>(g_displayMode));
+        g_displayMode = static_cast<int>(aurora_get_display_mode());
+        RuntimeConfigFile::SetDisplayMode(std::string(kDisplayModeConfigNames[static_cast<size_t>(g_displayMode)]));
     }
-    if (ImGui::BeginCombo("Frame interpolation", kFrameInterpolationModes[currentMode])) {
-        for (size_t mode = 0; mode < kFrameInterpolationModes.size(); ++mode) {
-            const bool selected = currentMode == mode;
-            if (ImGui::Selectable(kFrameInterpolationModes[mode], selected)) {
-                SetFrameInterpolationFps(kFrameInterpolationTargetFps[mode]);
-            }
-            if (selected) {
-                ImGui::SetItemDefaultFocus();
+    if (g_displayMode == AURORA_DISPLAY_MODE_WINDOWED && ImGui::BeginCombo("Window size", "Choose...")) {
+        const bool wide = DisplaySettings::GameWidescreen();
+        for (const uint32_t lines : {480u, 720u, 900u, 1080u, 1440u, 2160u}) {
+            const uint32_t columns = wide ? lines * 16 / 9 & ~1u : lines * 4 / 3;
+            if (ImGui::Selectable((std::to_string(columns) + " x " + std::to_string(lines)).c_str())) {
+                VISetWindowSize(columns, lines);
             }
         }
         ImGui::EndCombo();
     }
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 380.0f);
-    ImGui::TextDisabled("Frame interpolation is experimental, you might find visual artifacts");
-    ImGui::PopTextWrapPos();
-#if defined(__APPLE__)
-    const bool metalFxSupported = aurora_is_metalfx_spatial_supported();
-    ImGui::BeginDisabled(!metalFxSupported);
-    if (ImGui::Checkbox("MetalFX spatial upscaling", &g_metalFxSpatialUpscaling)) {
-        aurora_set_metalfx_spatial(g_metalFxSpatialUpscaling);
-        RuntimeConfigFile::SetMetalFxSpatialUpscaling(g_metalFxSpatialUpscaling);
+    int shape = DisplaySettings::Latest().aspect == DisplaySettings::kAspect4x3 ? 1 : 0;
+    if (ImGui::Combo("Aspect ratio", &shape, "16:9\0004:3\0")) {
+        SetAspectMode(shape != 0 ? DisplaySettings::kAspect4x3 : DisplaySettings::kAspect16x9);
     }
-    ImGui::EndDisabled();
-    switch (aurora_get_metalfx_status()) {
-    case AURORA_METALFX_ACTIVE:
-        ImGui::TextDisabled("Active: upscaling the game image before the overlay.");
-        break;
-    case AURORA_METALFX_NOT_UPSCALING:
-        ImGui::TextDisabled("Choose a lower internal resolution to use MetalFX.");
-        break;
-    case AURORA_METALFX_UNSUPPORTED:
-        ImGui::TextDisabled("Requires macOS 13+, Metal, and a MetalFX-capable GPU.");
-        break;
-    case AURORA_METALFX_ERROR:
-        ImGui::TextDisabled("Unavailable after a renderer error; toggle off and on to retry.");
-        break;
-    case AURORA_METALFX_DISABLED:
-        if (metalFxSupported) {
-            ImGui::TextDisabled("Render below output resolution for sharper lower-cost output.");
-        } else {
-            ImGui::TextDisabled("MetalFX spatial upscaling is unavailable on this device.");
-        }
-        break;
+    // The game reads 4:3 versus widescreen once, at boot.
+    if ((shape == 0) != DisplaySettings::GameWidescreen()) {
+        ImGui::TextDisabled("The new aspect ratio is used after a restart.");
     }
-#endif
-    if (ImGui::Checkbox("Disable copy filter", &g_disableCopyFilter)) {
-        aurora_set_disable_copy_filter(g_disableCopyFilter);
-        RuntimeConfigFile::SetDisableCopyFilter(g_disableCopyFilter);
-    }
-    if (ImGui::Checkbox("Skip draws while shaders compile", &g_skipUnreadyPipelines)) {
-        aurora_set_skip_unready_pipelines(g_skipUnreadyPipelines);
-        RuntimeConfigFile::SetSkipUnreadyPipelines(g_skipUnreadyPipelines);
-    }
-    if (bool monitor = g_frameGraph; ImGui::Checkbox("Performance Monitor", &monitor)) {
-        SetFrameGraph(monitor);
-    }
+    if (bool vsync = VSync(); ImGui::Checkbox("V-Sync", &vsync)) SetVSync(vsync);
+    if (bool monitor = g_frameGraph; ImGui::Checkbox("Show frame rate", &monitor)) SetFrameGraph(monitor);
     ImGui::Separator();
-    ImGui::Text("Graphics API: %s", GraphicsApiDisplayName());
+    ImGui::TextDisabled("Graphics API: %s", GraphicsApiDisplayName());
+    ImGui::PopItemWidth();
+}
+
+void DrawVolumeSettings() {
+    ImGui::SetNextItemWidth(220.0f);
+    if (ImGui::SliderInt("Volume", &g_audioVolumePercent, 0, 100, "%d%%")) {
+        const float volume = static_cast<float>(g_audioVolumePercent) / 100.0f;
+        AudioBackend::Instance().SetMasterVolume(volume);
+        RuntimeConfigFile::SetAudioVolume(volume);
+    }
+    if (ImGui::Checkbox("Mute", &g_audioMuted)) {
+        AudioBackend::Instance().SetMuted(g_audioMuted);
+        RuntimeConfigFile::SetAudioMuted(g_audioMuted);
+    }
+}
+
+// What virtual_remote.cpp takes.
+void DrawControlsReference() {
+    static constexpr const char* kRows[][3] = {
+        {"Aim", "Mouse", "Gyro, left stick"},       {"A", "Left click, Space", "South button, right trigger"},
+        {"B", "Right click, Left Shift", "East button, left trigger"},
+        {"+ / -", "Enter / Backspace", "Start / Back"}, {"HOME", "Esc, H", "Guide"},
+        {"Centre the gyro", "", "Right stick click"},   {"Fullscreen", "F11", ""},
+    };
+    if (!ImGui::BeginTable("controls", 3, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_RowBg)) return;
+    ImGui::TableSetupColumn("Wii Remote");
+    ImGui::TableSetupColumn("Mouse and keyboard");
+    ImGui::TableSetupColumn("Controller");
+    ImGui::TableHeadersRow();
+    for (const auto& row : kRows) {
+        ImGui::TableNextRow();
+        for (const char* cell : row) {
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(cell);
+        }
+    }
+    ImGui::EndTable();
 }
 
 // The last frames' times (the UI's frame is the presented one), for the graph.
@@ -1568,23 +1565,23 @@ void DrawStartupScreen() {
             const auto lines = GameLayout::WrapText(*bodyFont, GameLayout::Utf16(kCredit), 26.0f, maxWidth);
             const float lineHeight = GameLayout::LineHeight(*bodyFont, 26.0f) + 4.0f;
             const float blockTop = 40.0f + lines.size() * lineHeight / 2.0f;
-            GameLayout::DrawText(list, view, *titleFont, GameLayout::Utf16(kTitle), 0.0f, blockTop + 38.0f, 46.0f,
+            GameLayout::DrawGameText(list, view, *titleFont, GameLayout::Utf16(kTitle), 0.0f, blockTop + 38.0f, 46.0f,
                                  0xFFFF00FFu, 0xFF8C00FFu, 1.0f, 1, 1);
             float y = blockTop - 16.0f;
             for (const auto& line : lines) {
-                GameLayout::DrawText(list, view, *bodyFont, line, 2.0f, y - 2.0f, 26.0f, 0x30200AFFu, 0x30200AFFu,
+                GameLayout::DrawGameText(list, view, *bodyFont, line, 2.0f, y - 2.0f, 26.0f, 0x30200AFFu, 0x30200AFFu,
                                      0.6f, 1, 1);
-                GameLayout::DrawText(list, view, *bodyFont, line, 0.0f, y, 26.0f, 0xFFFFFFFFu, 0xFFFFFFFFu, 1.0f, 1, 1);
+                GameLayout::DrawGameText(list, view, *bodyFont, line, 0.0f, y, 26.0f, 0xFFFFFFFFu, 0xFFFFFFFFu, 1.0f, 1, 1);
                 y -= lineHeight;
             }
             if (shaderLine[0] != '\0') {
-                GameLayout::DrawText(list, view, *bodyFont, GameLayout::Utf16(shaderLine), 0.0f, y - 22.0f, 20.0f,
+                GameLayout::DrawGameText(list, view, *bodyFont, GameLayout::Utf16(shaderLine), 0.0f, y - 22.0f, 20.0f,
                                      0xB4BECAFFu, 0xB4BECAFFu, 1.0f, 1, 1);
             }
             const float bottom = -view.centerY / view.scale + 30.0f;
-            GameLayout::DrawText(list, view, *bodyFont, GameLayout::Utf16(kReport), 2.0f, bottom - 2.0f, 22.0f,
+            GameLayout::DrawGameText(list, view, *bodyFont, GameLayout::Utf16(kReport), 2.0f, bottom - 2.0f, 22.0f,
                                  0x30200AFFu, 0x30200AFFu, 0.6f, 1, 1);
-            GameLayout::DrawText(list, view, *bodyFont, GameLayout::Utf16(kReport), 0.0f, bottom, 22.0f, 0xFFD24AFFu,
+            GameLayout::DrawGameText(list, view, *bodyFont, GameLayout::Utf16(kReport), 0.0f, bottom, 22.0f, 0xFFD24AFFu,
                                  0xFFD24AFFu, 1.0f, 1, 1);
             startY = view.centerY - (y - 20.0f) * view.scale;
             titleHeight = 0.0f;
@@ -1676,78 +1673,16 @@ void DrawTopBar() {
 
     ImGui::TextUnformatted(RuntimeProduct::Active().displayName.data());
     ImGui::Separator();
-    const auto resolutionIt = std::find_if(kResolutions.begin(), kResolutions.end(), [](const ResolutionItem& item) {
-        return std::fabs(item.scale - g_resolutionScale) < 0.001f;
-    });
-    const char* resolutionLabel = resolutionIt != kResolutions.end() ? resolutionIt->label : "Custom";
-    const std::string resolutionMenuLabel = std::string("Resolution: ") + resolutionLabel;
-    if (ImGui::BeginMenu(resolutionMenuLabel.c_str())) {
-        for (const auto& resolution : kResolutions) {
-            const bool selected = std::fabs(resolution.scale - g_resolutionScale) < 0.001f;
-            const bool disabled = IsHighFrameRateMode() && IsHighResolutionScale(resolution.scale);
-            ImGui::BeginDisabled(disabled);
-            const bool clicked = ImGui::MenuItem(resolution.label, nullptr, selected);
-            ImGui::EndDisabled();
-            if (clicked) {
-                SetResolutionScale(resolution.scale);
-            }
-        }
-        uint32_t pictureWidth = 0;
-        uint32_t pictureHeight = 0;
-        AuroraGetPictureSize(&pictureWidth, &pictureHeight);
-        ImGui::Separator();
-        ImGui::TextDisabled("Rendering %ux%u", pictureWidth, pictureHeight);
+    if (ImGui::BeginMenu("Video")) {
+        DrawVideoSettings();
         ImGui::EndMenu();
     }
-
-    const DisplaySettings::Settings display = DisplaySettings::Current();
-    const auto aspectIt = std::find_if(kAspects.begin(), kAspects.end(), [&](const AspectItem& item) {
-        return item.mode == display.aspect;
-    });
-    const std::string aspectMenuLabel =
-        std::string("Aspect: ") + (aspectIt != kAspects.end() ? aspectIt->label : "Custom");
-    if (ImGui::BeginMenu(aspectMenuLabel.c_str())) {
-        for (const auto& aspect : kAspects) {
-            if (ImGui::MenuItem(aspect.label, nullptr, aspect.mode == display.aspect)) {
-                SetAspectMode(aspect.mode);
-            }
-        }
-        // The game reads 4:3 versus widescreen once, at boot.
-        if ((display.aspect != DisplaySettings::kAspect4x3) != DisplaySettings::GameWidescreen()) {
-            ImGui::Separator();
-            ImGui::TextDisabled("Switching between 4:3 and widescreen takes effect after a restart.");
-        }
+    if (ImGui::BeginMenu("Audio")) {
+        DrawVolumeSettings();
         ImGui::EndMenu();
     }
-
-    if (ImGui::BeginMenu("Graphics")) {
-        DrawGraphicsSettings();
-        ImGui::EndMenu();
-    }
-
-    if (ImGui::BeginMenu("Controller settings")) {
-        DrawControllerSettings();
-        // Nest capture under this menu so opening/closing the modal preserves
-        // the settings popup and its current port and scroll position.
-        DrawRebindPrompt();
-        ImGui::EndMenu();
-    }
-
-    if (ImGui::BeginMenu("LAN Play")) {
-        DrawLanPlaySettings();
-        ImGui::EndMenu();
-    }
-
-    const std::string audioLabel = g_audioMuted
-        ? "Audio: Muted"
-        : "Audio: " + std::to_string(g_audioVolumePercent) + "%";
-    // Keep the popup ID stable while the Master slider changes the visible
-    // label. Without the ### suffix, ImGui treats every new percentage as a
-    // different menu and closes the popup on the first drag update.
-    const std::string audioMenuLabel = audioLabel + "###AudioSettingsMenu";
-    if (ImGui::BeginMenu(audioMenuLabel.c_str())) {
-        DrawAudioSettings();
-        DrawRebindPrompt();
+    if (ImGui::BeginMenu("Controls")) {
+        DrawControlsReference();
         ImGui::EndMenu();
     }
 
@@ -1840,6 +1775,7 @@ void InitializeRuntimeSettings() noexcept {
     ApplyFrameInterpolation();
     AuroraSetTexturePatches(RuntimeConfigFile::SpinningCoins(true));
     aurora_set_vsync(g_vsync.load());
+    aurora_set_msaa(static_cast<uint32_t>(g_msaa));
     aurora_set_display_mode(static_cast<AuroraDisplayMode>(g_displayMode));
     g_displayMode = static_cast<int>(aurora_get_display_mode());
     aurora_set_disable_copy_filter(g_disableCopyFilter);

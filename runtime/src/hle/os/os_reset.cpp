@@ -2,6 +2,9 @@
 #include <fcntl.h>
 #include <signal.h>
 #include <unistd.h>
+#elif defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
 #endif
 #include "aurora_events.h"
 #include "memory.h"
@@ -151,11 +154,8 @@ PPC_NATIVE_OVERRIDE_VOID(800D542C, OS__ShutdownSystem_Cubello, (), ());
 // The HOME menu's "Reset" starts the program again in place.
 extern "C" void OS__Restart_Cubello(uint32_t) {
 #if defined(__linux__) && !defined(__ANDROID__)
-    // From an AppImage, start the image again: the mounted program goes away with this process.
     static char program[4096];
-    const char* image = std::getenv("APPIMAGE");
-    if (image != nullptr && *image != '\0') std::snprintf(program, sizeof(program), "%s", image);
-    if (program[0] != '\0' || ::readlink("/proc/self/exe", program, sizeof(program) - 1) > 0) {
+    if (::readlink("/proc/self/exe", program, sizeof(program) - 1) > 0) {
         settings_overlay::ReleaseControllers();
         WindowPlacementPersistence::Flush(true);
         ReleaseProcessTranscript();  // gives stdout and stderr back
@@ -165,6 +165,18 @@ extern "C" void OS__Restart_Cubello(uint32_t) {
         ::pthread_sigmask(SIG_SETMASK, &none, nullptr);
         char* argv[] = {program, nullptr};
         ::execv(program, argv);
+    }
+#elif defined(_WIN32)
+    settings_overlay::ReleaseControllers();
+    WindowPlacementPersistence::Flush(true);
+    static wchar_t program[32768];
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process{};
+    if (::GetModuleFileNameW(nullptr, program, 32768) != 0 &&
+        ::CreateProcessW(program, nullptr, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process)) {
+        ::CloseHandle(process.hThread);
+        ::CloseHandle(process.hProcess);
     }
 #endif
     ExitForAuroraWindowClose();

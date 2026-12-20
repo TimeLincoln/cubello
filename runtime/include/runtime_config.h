@@ -35,6 +35,7 @@
 struct RuntimeUserConfig {
     std::optional<bool> widescreen;
     std::optional<bool> forceAspect169;
+    std::optional<int32_t> msaa;        // [video] msaa: 1 or 4 samples
     std::optional<int32_t> aspectMode;  // 0 original 4:3, 1 16:9, 2 fill the window (DisplaySettings)
     std::optional<int32_t> gpuCompat;  // 0 auto (by graphics adapter), 1 on, 2 off (AuroraGpuCompat)
     std::optional<int32_t> windowPosX;
@@ -392,6 +393,12 @@ inline std::filesystem::path ApplicationDataDirectory() {
 }
 
 inline std::filesystem::path BaseApplicationDataDirectory() {
+    // The launcher names the folder it made the game in (launcher/).
+#ifdef _WIN32
+    if (const wchar_t* home = _wgetenv(L"CUBELLO_HOME"); home && *home) return home;
+#else
+    if (const char* home = std::getenv("CUBELLO_HOME"); home && *home) return home;
+#endif
     if (const auto& portableRoot = PortableRootDirectory()) {
         return *portableRoot / kPortableUserDataDirectoryName;
     }
@@ -454,6 +461,8 @@ inline void EnsureConfigFile() {
               "widescreen = true\n"
               "force_16_9 = false\n"
               "resolution_multiplier = 3.0\n"
+              "# Multisampling: 1 (off) or 4.\n"
+              "msaa = 4\n"
               "frame_interpolation_fps = 0\n"
               "display_mode = \"windowed\"\n"
               "graphics_api = \"auto\"\n"
@@ -667,6 +676,9 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
     config.frameGraphSize = FindConfigUint(document, "video", "frame_graph_size");
     config.touchControls = FindConfigValue<bool>(document, "video", "touch_controls");
     config.vsync = FindConfigValue<bool>(document, "video", "vsync");
+    if (auto value = FindConfigInt(document, "video", "msaa"); value && (*value == 1 || *value == 4)) {
+        config.msaa = static_cast<int32_t>(*value);
+    }
     config.batterySaver = FindConfigValue<bool>(document, "video", "battery_saver");
     if (auto value = FindConfigValue<std::string>(document, "game", "language");
         value && (*value == "en" || *value == "es" || *value == "fr" || *value == "it")) {
@@ -1074,6 +1086,13 @@ inline bool SetFrameGraph(bool value) {
 
 inline bool VSync(bool fallback = false) {
     return Get().vsync.value_or(fallback);
+}
+
+inline int32_t Msaa(int32_t fallback) { return Get().msaa.value_or(fallback); }
+
+inline bool SetMsaa(int32_t samples) {
+    Mutable().msaa = samples;
+    return WriteSetting("video", "msaa", std::to_string(samples));
 }
 
 inline bool SetVSync(bool value) {

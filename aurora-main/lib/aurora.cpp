@@ -1531,6 +1531,10 @@ bool begin_frame_impl(bool pumpEvents, ImGuiFramePolicy imguiPolicy, bool* imgui
                                             webgpu::g_graphicsConfig.surfaceConfiguration.height)) {
       window::sync_frame_buffer_size();
     }
+    if (webgpu::take_msaa_change()) {
+      const auto size = window::get_window_size();
+      webgpu::resize_swapchain(size.fb_width, size.fb_height, size.native_fb_width, size.native_fb_height, true);
+    }
     // A V-Sync change reconfigures the swapchain at this same ordered frame boundary.
     if (webgpu::take_vsync_change()) {
       const auto size = window::get_window_size();
@@ -2141,6 +2145,7 @@ void aurora_get_present_timing(AuroraPresentTiming* timing) {
   }
 }
 void aurora_set_vsync(bool enabled) { aurora::webgpu::request_vsync(enabled); }
+void aurora_set_msaa(uint32_t samples) { aurora::webgpu::request_msaa(samples); }
 bool aurora_get_vsync() { return aurora::webgpu::vsync_enabled(); }
 void aurora_set_frame_interpolation_fps(uint32_t targetFps) {
 #ifdef AURORA_ENABLE_GX

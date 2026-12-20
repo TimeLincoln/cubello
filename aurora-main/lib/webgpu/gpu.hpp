@@ -101,6 +101,9 @@ void request_vsync(bool enabled) noexcept;
 bool vsync_enabled() noexcept;
 // Applies a pending V-Sync change to the surface configuration; true when the swapchain must be reconfigured.
 bool take_vsync_change() noexcept;
+// Multisampling (1 or 4); the change is applied by take_msaa_change at a frame boundary.
+void request_msaa(uint32_t samples) noexcept;
+bool take_msaa_change() noexcept;
 bool vsync_change_pending() noexcept;
 void resize_swapchain(uint32_t width, uint32_t height, uint32_t native_width, uint32_t native_height,
                       bool force = false);

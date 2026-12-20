@@ -59,7 +59,7 @@ std::shared_ptr<Font> LoadFont(const std::string&) { return nullptr; }
 bool FontReady(const Font*) { return false; }
 std::vector<std::u16string> WrapText(const Font&, const std::u16string&, float, float) { return {}; }
 float LineHeight(const Font&, float) { return 0.0f; }
-void DrawText(ImDrawList*, const View&, const Font&, const std::u16string&, float, float, float, uint32_t, uint32_t,
+void DrawGameText(ImDrawList*, const View&, const Font&, const std::u16string&, float, float, float, uint32_t, uint32_t,
               float, int, int) {}
 std::u16string Utf16(const std::string&) { return {}; }
 bool ReadGameFile(const std::string&, std::vector<uint8_t>&) { return false; }

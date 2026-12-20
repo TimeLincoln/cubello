@@ -1,6 +1,5 @@
 // Finds the player's unpacked copy of Cubello: a folder holding the WAD's contents as
-// 00000002.app ... 00000009.app. Looked for as "game" beside the program (beside the .AppImage file
-// when it runs from one), in the settings folder, then in Config.toml ([paths] dvd_root).
+// 00000002.app ... 00000009.app. Looked for as "game" beside the program, in the settings folder, then in Config.toml ([paths] dvd_root).
 #include "game_folder.h"
 
 #include "cubello/content.h"
@@ -38,9 +37,7 @@ bool EnsureConfigured() {
     fs::path found;
     const fs::path settings = RuntimeConfigFile::ApplicationDataDirectory();
     fs::path beside;
-    if (const char* image = std::getenv("APPIMAGE"); image != nullptr && *image != '\0') {
-        beside = fs::path(image).parent_path();
-    } else if (const auto dir = RuntimeConfigFile::ExecutableDirectory()) {
+    if (const auto dir = RuntimeConfigFile::ExecutableDirectory()) {
         beside = *dir;
     }
     if (!beside.empty()) found = Find(beside / "game");

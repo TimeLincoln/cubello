@@ -63,7 +63,8 @@ internal static class AssemblyBlobWriter
         {
             if (!expectedFiles.Contains(Path.GetFullPath(stalePath))) File.Delete(stalePath);
         }
-        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS())
+        // ELF targets only; asked of the compiler, as above, so that a cross build works too.
+        assembly.AppendLine("#if defined(__ELF__)");
         {
             // Absence of a .note.GNU-stack section makes the linker assume the oldest, most
             // conservative default for this object (an executable stack) and warn about it; this
@@ -71,8 +72,9 @@ internal static class AssemblyBlobWriter
             // object linked into the binary already does (the norm on modern toolchains, just not
             // producible without an explicit section since this file is hand-assembled, not
             // compiler-emitted).
-            assembly.AppendLine(".section .note.GNU-stack,\"\",@progbits");
+            assembly.AppendLine(".section .note.GNU-stack,\"\",%progbits");
         }
+        assembly.AppendLine("#endif");
         FileOutput.WriteTextIfChanged(assemblyPath, assembly.ToString());
     }
 

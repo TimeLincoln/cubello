@@ -76,6 +76,8 @@ void aurora_set_frame_interpolation_source_fps(uint32_t sourceFps);
 // NSMBW: V-Sync on (Fifo) or off (Immediate, else Mailbox); off by default.
 void aurora_set_vsync(bool enabled);
 bool aurora_get_vsync();
+// Multisampling of the game's picture: 1 (off) or 4, the counts WebGPU has. Applied at the next frame.
+void aurora_set_msaa(uint32_t samples);
 uint32_t aurora_get_frame_interpolation_fps();
 
 // Newly encountered GX pipelines compile on the bounded worker queue. Draws whose pipeline is not

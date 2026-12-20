@@ -10,6 +10,10 @@ if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
 endif()
 project(mkw_recompiled)
 
+# No folder names of the build machine in what is released (__FILE__ in asserts and logs).
+get_filename_component(MKW_TREE "${CMAKE_SOURCE_DIR}/.." ABSOLUTE)
+add_compile_options("$<$<COMPILE_LANGUAGE:C,CXX>:-ffile-prefix-map=${MKW_TREE}/=>")
+
 if(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|AppleClang)$" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "WiiCompiled requires a 64-bit Clang toolchain")
 endif()

@@ -36,7 +36,7 @@ skip = False
 for a in shard[1:]:
     if skip: skip = False; continue
     if a in ("-Xclang", "-MT", "-MF", "-o", "-c"): skip = True; continue
-    if a in ("-MD", "-Winvalid-pch"): continue
+    if a in ("-MD", "-Winvalid-pch") or a.startswith("-ffile-prefix-map="): continue
     if a.startswith("-I"):
         p = pathlib.Path(os.path.normpath(a[2:])); flags.append("-I" + (os.path.relpath(p, PORT))); continue
     flags.append(a)
@@ -143,6 +143,9 @@ run([real, *clang[2:], "--no-default-config", "-fuse-ld=lld", *(["-rtlib=compile
 L = KIT / "licenses"
 for f in ("LICENSE", "NOTICE.md", "THIRD-PARTY-NOTICES.md"): put(PORT / f, L / f)
 tree(HERE / "licenses", L); put(CC / "LICENSE.TXT", L / "LLVM.txt")
+here = str(PORT).encode()
+for f in OUT.rglob("*"):
+    if f.is_file() and here in f.read_bytes(): sys.exit(f"{f} names this computer's folder")
 digest = hashlib.sha256()
 for f in sorted(KIT.rglob("*")):
     if f.is_file(): digest.update(str(f.relative_to(KIT)).encode() + b"\0" + hashlib.sha256(f.read_bytes()).digest())
